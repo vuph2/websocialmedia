@@ -294,7 +294,8 @@ namespace web.Controllers
                 var backupFolder = Path.Combine(dbFolder, "Backups");
                 if (Directory.Exists(backupFolder))
                 {
-                    var files = Directory.GetFiles(backupFolder, "*.bak");
+                    var files = Directory.GetFiles(backupFolder, "*.bak")
+                        .Concat(Directory.GetFiles(backupFolder, "*.db"));
                     foreach (var file in files)
                     {
                         var info = new FileInfo(file);
@@ -330,12 +331,28 @@ namespace web.Controllers
                 Directory.CreateDirectory(backupFolder);
             }
 
-            var filename = $"WebSocialMediaDB_{DateTime.Now:yyyyMMdd_HHmmss}.bak";
+            var isSqlite = _db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
+            var filename = isSqlite
+                ? $"NexusServer_{DateTime.Now:yyyyMMdd_HHmmss}.db"
+                : $"WebSocialMediaDB_{DateTime.Now:yyyyMMdd_HHmmss}.bak";
             var backupPath = Path.Combine(backupFolder, filename);
 
             try
             {
-                await _db.Database.ExecuteSqlRawAsync("BACKUP DATABASE [WebSocialMediaDB] TO DISK = {0} WITH FORMAT, INIT", backupPath);
+                if (isSqlite)
+                {
+                    var sourceDb = Path.Combine(dbFolder, "nexus_server.db");
+                    if (!System.IO.File.Exists(sourceDb))
+                    {
+                        TempData["Error"] = "Không tìm thấy tệp cơ sở dữ liệu SQLite.";
+                        return RedirectToAction("Backup");
+                    }
+                    System.IO.File.Copy(sourceDb, backupPath, overwrite: true);
+                }
+                else
+                {
+                    await _db.Database.ExecuteSqlRawAsync("BACKUP DATABASE [WebSocialMediaDB] TO DISK = {0} WITH FORMAT, INIT", backupPath);
+                }
                 TempData["Success"] = $"Sao lưu dữ liệu thành công! Đã tạo bản sao lưu: {filename}";
             }
             catch (Exception ex)
@@ -349,7 +366,8 @@ namespace web.Controllers
         // GET /Admin/DownloadBackup
         public async Task<IActionResult> DownloadBackup(string filename)
         {
-            if (string.IsNullOrEmpty(filename) || filename.Contains("..") || Path.GetExtension(filename).ToLower() != ".bak")
+            var ext = Path.GetExtension(filename).ToLower();
+            if (string.IsNullOrEmpty(filename) || filename.Contains("..") || (ext != ".bak" && ext != ".db"))
             {
                 return BadRequest("Tên tệp không hợp lệ.");
             }
@@ -371,7 +389,8 @@ namespace web.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public IActionResult DeleteBackup(string filename)
         {
-            if (string.IsNullOrEmpty(filename) || filename.Contains("..") || Path.GetExtension(filename).ToLower() != ".bak")
+            var ext = Path.GetExtension(filename).ToLower();
+            if (string.IsNullOrEmpty(filename) || filename.Contains("..") || (ext != ".bak" && ext != ".db"))
             {
                 return BadRequest("Tên tệp không hợp lệ.");
             }

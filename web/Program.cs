@@ -1,11 +1,56 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Yarp.ReverseProxy.Configuration;
 using web.Data;
 using web.Hubs;
 using web.Models;
 using web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var remoteServerEnabled = builder.Configuration.GetValue<bool>("RemoteServer:Enabled");
+var remoteServerUrl = builder.Configuration["RemoteServer:Url"]?.TrimEnd('/');
+
+if (remoteServerEnabled && !string.IsNullOrEmpty(remoteServerUrl))
+{
+    builder.WebHost.ConfigureKestrel(options =>
+    {
+        options.Limits.MaxRequestBodySize = 104857600; // 100MB
+    });
+
+    builder.Services.AddReverseProxy()
+        .LoadFromMemory(
+            [
+                new RouteConfig
+                {
+                    RouteId = "nexus-remote-route",
+                    ClusterId = "nexus-remote-cluster",
+                    Match = new RouteMatch { Path = "{**catch-all}" }
+                }
+            ],
+            [
+                new ClusterConfig
+                {
+                    ClusterId = "nexus-remote-cluster",
+                    Destinations = new Dictionary<string, DestinationConfig>
+                    {
+                        ["server"] = new DestinationConfig { Address = remoteServerUrl }
+                    }
+                }
+            ]);
+
+    var proxyApp = builder.Build();
+    proxyApp.UseWebSockets();
+    proxyApp.MapReverseProxy();
+
+    Console.WriteLine("==================================================");
+    Console.WriteLine("  Nexus Web Client -> Connected to Remote Server");
+    Console.WriteLine($"  Server URL: {remoteServerUrl}");
+    Console.WriteLine("==================================================");
+
+    proxyApp.Run();
+    return;
+}
 
 // Set DataDirectory for LocalDB AttachDbFilename
 var dataDirectory = Path.Combine(builder.Environment.ContentRootPath, "Databases");
