@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Nexus</title>
+    <script>
+        (function(){try{var t=localStorage.getItem('nexus-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
@@ -320,8 +323,12 @@
         @@keyframes badgePop { from { transform: scale(0); } to { transform: scale(1); } }
     </style>
     @await RenderSectionAsync("Styles", required: false)
+    <link href="~/css/theme.css" rel="stylesheet" asp-append-version="true" />
 </head>
-<body>
+@{
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+}
+<body data-user-id="@currentUserId">
     <!-- Navbar -->
     <nav class="navbar">
         <a href="@Url.Action("Index","Home")" class="brand">Nex<span>us</span></a>
@@ -332,11 +339,11 @@
             </form>
         </div>
         <div class="nav-actions">
+            <button type="button" class="nav-icon-btn theme-toggle-btn" data-theme-toggle onclick="toggleNexusTheme()" title="Chuyển chế độ Sáng/Tối">
+                <i class="bi bi-sun-fill"></i>
+            </button>
             <a href="@Url.Action("Notifications","Home")" class="nav-icon-btn" id="notifBellBtn"><i class="bi bi-bell"></i><span class="notif-badge" id="notifBadge">0</span></a>
             <a href="@Url.Action("Index","Chat")" class="nav-icon-btn" id="chatNavBtn"><i class="bi bi-chat-square-dots"></i><span class="notif-badge" id="chatBadge">0</span></a>
-            @{
-                var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            }
             <div class="dropdown">
                 <div class="nav-icon-btn" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="cursor:pointer;overflow:hidden;padding:0;">
                     <i class="bi bi-person-circle"></i>
@@ -427,9 +434,31 @@
 
     <div class="toast-container" id="toastContainer"></div>
 
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
     <script>
+        // Mã hóa ký tự đặc biệt HTML để chống DOM XSS khi hiển thị dữ liệu động
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            const div = document.createElement('div');
+            div.textContent = String(text);
+            return div.innerHTML;
+        }
+
+        // Xác thực đường dẫn media an toàn (chỉ cho phép /uploads/ nội bộ hoặc http/https)
+        function safeMediaUrl(url) {
+            if (!url || typeof url !== 'string') return '';
+            if (url.startsWith('/uploads/') && !url.includes('..') && !/['"<>`\s]/.test(url)) return url;
+            try {
+                const parsed = new URL(url, window.location.origin);
+                if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+            } catch { }
+            return '';
+        }
+
+        // Lấy Antiforgery Token (chống CSRF) cho các request POST bằng fetch()
         function getToken() {
             return document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
         }
@@ -521,8 +550,10 @@
         connection.on('ReceiveDirectMessage', (data) => {
             // Only show global toast if NOT on the chat page with this conversation open
             const isOnChatPage = document.getElementById('chatContainer');
-            if (!isOnChatPage && data.senderId !== (document.body.dataset.userId || '')) {
-                showToast(`${data.senderName}: ${data.content.substring(0, 50)}`, 'bi-chat-square-dots-fill');
+            const myId = document.body.dataset.userId || '';
+            if (!isOnChatPage && data.senderId && data.senderId !== myId) {
+                const preview = data.plainTextPreview || 'Đã gửi một tin nhắn mới';
+                showToast(`${data.senderName}: ${preview}`, 'bi-chat-square-dots-fill');
                 updateChatBadge(chatUnreadCount + 1);
             }
         });
@@ -631,18 +662,353 @@
             }
         }
 
+        // Hiển thị thông báo nổi (Toast) an toàn bằng textContent để chống XSS từ SignalR
         function showToast(msg, icon) {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
             const toast = document.createElement('div');
             toast.className = 'modern-toast';
-            toast.innerHTML = `<i class="bi ${icon}"></i><span>${msg}</span>`;
+            const iconEl = document.createElement('i');
+            const safeIcon = (typeof icon === 'string' && /^bi-[a-z0-9-]+$/i.test(icon)) ? icon : 'bi-info-circle-fill';
+            iconEl.className = `bi ${safeIcon}`;
+            const textEl = document.createElement('span');
+            textEl.textContent = msg ?? '';
+            toast.appendChild(iconEl);
+            toast.appendChild(textEl);
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.animation = 'toast-in 0.4s reverse forwards';
                 setTimeout(() => toast.remove(), 400);
             }, 3000);
         }
+
+        // ── Tương tác bài viết dùng chung (Bảng tin, Trang cá nhân, Tìm kiếm) ──
+        // Bật/tắt menu dấu ba chấm (Sửa/Xóa hoặc Báo cáo/Chặn) của từng bài viết
+        function togglePostMenu(id) {
+            document.querySelectorAll('[id^="post-menu-"]').forEach(m => {
+                if (m.id !== `post-menu-${id}`) m.style.display = 'none';
+            });
+            const m = document.getElementById(`post-menu-${id}`);
+            if (m) m.style.display = m.style.display === 'none' ? 'block' : 'none';
+        }
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.post-menu-toggle') && !e.target.closest('[id^="post-menu-"]')) {
+                document.querySelectorAll('[id^="post-menu-"]').forEach(m => m.style.display = 'none');
+            }
+        });
+
+        async function openEditPost(id) {
+            const menu = document.getElementById(`post-menu-${id}`);
+            if (menu) menu.style.display = 'none';
+            const res = await fetch(`/Home/GetPost/${id}`);
+            if (!res.ok) {
+                showToast('Không thể tải bài viết.', 'bi-exclamation-triangle-fill');
+                return;
+            }
+            const d = await res.json();
+            document.getElementById('editPostId').value = id;
+            document.getElementById('editPostContent').value = d.content || '';
+            const privSel = document.getElementById('editPostPrivacy');
+            if (privSel) privSel.value = d.privacy || 'public';
+            document.getElementById('editPostModal').style.display = 'flex';
+        }
+        function closeEditPost() {
+            const modal = document.getElementById('editPostModal');
+            if (modal) modal.style.display = 'none';
+        }
+        async function saveEditPost() {
+            const id = document.getElementById('editPostId').value;
+            const content = document.getElementById('editPostContent').value.trim();
+            const privacy = document.getElementById('editPostPrivacy')?.value || 'public';
+            if (!content) {
+                showToast('Nội dung không được để trống.', 'bi-exclamation-triangle-fill');
+                return;
+            }
+            const fd = new FormData();
+            fd.append('Id', id);
+            fd.append('Content', content);
+            fd.append('Privacy', privacy);
+            fd.append('__RequestVerificationToken', getToken());
+            const res = await fetch('/Home/EditPost', { method: 'POST', body: fd });
+            const d = await res.json();
+            if (d.success) {
+                const bodyEl = document.getElementById(`post-body-${id}`);
+                if (bodyEl) bodyEl.innerHTML = d.content;
+                const timeEl = document.querySelector(`#post-${id} .post-time`);
+                if (timeEl && !timeEl.querySelector('.edited-tag')) {
+                    const s = document.createElement('span');
+                    s.className = 'edited-tag';
+                    s.style.cssText = 'color:var(--text-muted);font-size:.75rem;';
+                    s.textContent = ' · edited';
+                    timeEl.appendChild(s);
+                }
+                closeEditPost();
+                showToast('Post updated', 'bi-pencil');
+            } else if (d.message) {
+                showToast(d.message, 'bi-exclamation-triangle-fill');
+            }
+        }
+
+        function showPicker(postId) {
+            const el = document.getElementById(`picker-${postId}`);
+            if (el) el.style.display = 'block';
+        }
+        function hidePicker(postId) {
+            const el = document.getElementById(`picker-${postId}`);
+            setTimeout(() => {
+                if (el && !el.matches(':hover')) el.style.display = 'none';
+            }, 300);
+        }
+
+        async function toggleLike(postId, btn, type = 'like') {
+            const res = await fetch('/Home/ToggleLike', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `postId=${encodeURIComponent(postId)}&type=${encodeURIComponent(type)}&__RequestVerificationToken=${encodeURIComponent(getToken())}`
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+
+            const mainBtn = document.getElementById(`like-btn-${postId}`);
+            if (mainBtn) {
+                mainBtn.classList.toggle('liked', data.liked);
+                const iconEl = mainBtn.querySelector('i');
+                const labelEl = mainBtn.querySelector('span');
+                const finalType = data.reactionType || type;
+                const colors = { like: '#0d6efd', love: '#ff4d6d', haha: '#ffc107', wow: '#0dcaf0', sad: '#6c757d', angry: '#dc3545' };
+                const icons = { like: 'bi-hand-thumbs-up-fill', love: 'bi-heart-fill', haha: 'bi-emoji-laughing-fill', wow: 'bi-emoji-astonished-fill', sad: 'bi-emoji-frown-fill', angry: 'bi-emoji-angry-fill' };
+
+                if (data.liked && icons[finalType]) {
+                    iconEl.className = `bi ${icons[finalType]}`;
+                    iconEl.style.color = colors[finalType];
+                    if (labelEl) {
+                        labelEl.style.color = colors[finalType];
+                        labelEl.textContent = finalType.charAt(0).toUpperCase() + finalType.slice(1);
+                    }
+                } else {
+                    iconEl.className = 'bi bi-heart';
+                    iconEl.style.color = 'inherit';
+                    if (labelEl) {
+                        labelEl.style.color = 'inherit';
+                        labelEl.textContent = 'Like';
+                    }
+                }
+
+                const card = document.getElementById(`post-${postId}`);
+                const likeSpan = card?.querySelector('.reaction-info');
+                if (likeSpan) {
+                    likeSpan.textContent = '';
+                    const sumIcon = document.createElement('i');
+                    if (data.liked && data.likeCount > 0 && icons[finalType]) {
+                        sumIcon.className = `bi ${icons[finalType]}`;
+                        sumIcon.style.color = colors[finalType];
+                    } else {
+                        sumIcon.className = 'bi bi-heart-fill';
+                        sumIcon.style.color = 'var(--brand)';
+                    }
+                    likeSpan.appendChild(sumIcon);
+                    likeSpan.appendChild(document.createTextNode(' ' + data.likeCount));
+                }
+            }
+
+            const picker = document.getElementById(`picker-${postId}`);
+            if (picker) picker.style.display = 'none';
+        }
+
+        function toggleComments(postId) {
+            const el = document.getElementById(`comments-${postId}`);
+            if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+        }
+
+        // Tạo phần tử HTML bình luận bằng DOM API (textContent) để ngăn chặn DOM XSS
+        function buildCommentElement(c) {
+            const d = document.createElement('div');
+            d.className = 'comment-item';
+            d.id = `comment-${c.id}`;
+            d.style.position = 'relative';
+
+            const safeAvatar = safeMediaUrl(c.authorAvatar);
+            if (safeAvatar) {
+                const img = document.createElement('img');
+                img.src = safeAvatar;
+                img.className = 'comment-avatar';
+                img.alt = '';
+                d.appendChild(img);
+            } else {
+                const av = document.createElement('div');
+                av.className = 'comment-avatar';
+                av.textContent = (c.authorName || 'U').charAt(0);
+                d.appendChild(av);
+            }
+
+            const bubble = document.createElement('div');
+            bubble.className = 'comment-bubble';
+            const author = document.createElement('div');
+            author.className = 'comment-author';
+            author.textContent = c.authorName || 'User';
+            const text = document.createElement('div');
+            text.className = 'comment-text';
+            if (c.formattedContent) {
+                text.innerHTML = c.formattedContent;
+            } else {
+                text.textContent = c.content || '';
+            }
+            bubble.appendChild(author);
+            bubble.appendChild(text);
+            d.appendChild(bubble);
+
+            if (c.isOwnComment) {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.title = 'Delete comment';
+                delBtn.style.cssText = 'position:absolute;right:0;top:0;background:rgba(255,77,109,.15);border:none;color:var(--brand);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:.75rem;display:flex;align-items:center;justify-content:center;';
+                delBtn.innerHTML = '<i class="bi bi-x"></i>';
+                delBtn.addEventListener('click', () => deleteComment(c.id));
+                d.appendChild(delBtn);
+            }
+
+            return d;
+        }
+
+        async function loadAllComments(postId) {
+            const btn = document.getElementById(`view-all-btn-${postId}`);
+            if (btn) btn.textContent = 'Loading...';
+            const res = await fetch(`/Home/AllComments?postId=${encodeURIComponent(postId)}`);
+            if (!res.ok) return;
+            const list = await res.json();
+            const container = document.getElementById(`comments-list-${postId}`);
+            if (!container) return;
+            container.textContent = '';
+            list.forEach(c => container.appendChild(buildCommentElement(c)));
+            if (btn) btn.remove();
+        }
+
+        async function sendComment(postId) {
+            const input = document.getElementById(`commentInput-${postId}`);
+            const content = input?.value?.trim();
+            if (!content) return;
+            const res = await fetch('/Home/AddComment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `postId=${encodeURIComponent(postId)}&content=${encodeURIComponent(content)}&__RequestVerificationToken=${encodeURIComponent(getToken())}`
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            input.value = '';
+            const container = document.getElementById(`comments-list-${postId}`);
+            if (container) {
+                container.appendChild(buildCommentElement({
+                    id: data.commentId,
+                    authorName: data.authorName,
+                    authorAvatar: data.authorAvatar,
+                    content: data.content,
+                    formattedContent: data.formattedContent,
+                    isOwnComment: true
+                }));
+            }
+            const cc = document.getElementById(`comment-count-${postId}`);
+            if (cc) {
+                const n = parseInt(cc.textContent, 10) || 0;
+                cc.textContent = `${n + 1} comments`;
+            }
+        }
+
+        async function deleteComment(id) {
+            const res = await fetch('/Home/DeleteComment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `commentId=${encodeURIComponent(id)}&__RequestVerificationToken=${encodeURIComponent(getToken())}`
+            });
+            if (!res.ok) return;
+            const d = await res.json();
+            if (d.success) {
+                const el = document.getElementById(`comment-${id}`);
+                if (el) {
+                    el.style.opacity = '0';
+                    el.style.transition = 'opacity .2s';
+                    setTimeout(() => el.remove(), 200);
+                }
+            }
+        }
+
+        async function deletePost(postId) {
+            if (!confirm('Delete this post?')) return;
+            const res = await fetch('/Home/DeletePost', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `postId=${encodeURIComponent(postId)}&__RequestVerificationToken=${encodeURIComponent(getToken())}`
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.success) {
+                const el = document.getElementById(`post-${postId}`);
+                if (el) {
+                    el.style.transition = 'opacity .3s, transform .3s';
+                    el.style.opacity = '0';
+                    el.style.transform = 'scale(.97)';
+                    setTimeout(() => el.remove(), 300);
+                }
+                showToast('Post deleted', 'bi-trash');
+            }
+        }
+
+        // Mở/đóng hộp xem ảnh phóng to (Lightbox) sau khi kiểm tra URL hợp lệ
+        function openLightbox(url) {
+            const safe = safeMediaUrl(url);
+            if (!safe) return;
+            const lb = document.getElementById('nexusLightbox');
+            document.getElementById('nexusLightboxImg').src = safe;
+            lb.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+        }
+        function closeLightbox() {
+            const lb = document.getElementById('nexusLightbox');
+            if (!lb) return;
+            lb.style.display = 'none';
+            document.getElementById('nexusLightboxImg').src = '';
+            document.body.style.overflow = '';
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeLightbox();
+        });
     </script>
+
+    <!-- Global Edit Post Modal -->
+    <div id="editPostModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:8500;align-items:center;justify-content:center;">
+        <div style="background:#1a1a2e;border:1px solid var(--border);border-radius:20px;padding:1.8rem;width:100%;max-width:520px;margin:1rem;">
+            <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;margin-bottom:1rem;"><i class="bi bi-pencil me-2" style="color:var(--brand);"></i>Edit Post</div>
+            <input type="hidden" id="editPostId"/>
+            <div style="margin-bottom:.8rem;">
+                <select id="editPostPrivacy" class="form-select form-select-sm" style="width:auto;min-width:195px;padding-right:2.2rem;background:rgba(255,255,255,.05);border:1px solid var(--border);color:#fff;border-radius:8px;">
+                    <option value="public">Public (Everyone)</option>
+                    <option value="followers">Followers Only</option>
+                    <option value="private">Private (Only Me)</option>
+                </select>
+            </div>
+            <textarea id="editPostContent" maxlength="2000" rows="4"
+                      style="background:rgba(255,255,255,.05);border:1px solid var(--border);color:#fff;width:100%;border-radius:12px;padding:.8rem 1rem;font-size:.95rem;resize:vertical;font-family:inherit;"></textarea>
+            <div style="display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem;">
+                <button onclick="closeEditPost()" style="background:#333;border:none;color:#ccc;padding:.5rem 1.2rem;border-radius:10px;cursor:pointer;">Cancel</button>
+                <button onclick="saveEditPost()" style="background:var(--brand);border:none;color:#fff;padding:.5rem 1.2rem;border-radius:10px;font-weight:700;cursor:pointer;">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Lightbox Modal -->
+    <div id="nexusLightbox" onclick="closeLightbox()" style="
+        display:none; position:fixed; inset:0; z-index:9999;
+        background:rgba(0,0,0,0.92); backdrop-filter:blur(8px);
+        align-items:center; justify-content:center; cursor:zoom-out;">
+        <button onclick="closeLightbox()" style="
+            position:absolute; top:1.2rem; right:1.5rem;
+            background:rgba(255,255,255,0.1); border:none; color:#fff;
+            font-size:1.8rem; width:44px; height:44px; border-radius:50%;
+            cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
+        <img id="nexusLightboxImg" src="" onclick="event.stopPropagation()" style="
+            max-width:92vw; max-height:92vh; object-fit:contain;
+            border-radius:12px; box-shadow:0 8px 48px rgba(0,0,0,0.6);
+            cursor:default;" alt="Preview"/>
+    </div>
 
     <!-- Global Report Post Modal -->
     <div id="reportModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);z-index:9000;align-items:center;justify-content:center;">

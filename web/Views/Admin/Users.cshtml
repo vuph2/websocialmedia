@@ -115,7 +115,8 @@
                                 else
                                 {
                                     <button class="btn-action btn-block" title="Khóa tài khoản"
-                                            onclick="openBlockModal('@u.Id', '@u.FullName.Replace("'", "\\'")' )">
+                                            data-user-id="@u.Id" data-user-name="@u.FullName"
+                                            onclick="openBlockModal(this.dataset.userId, this.dataset.userName)">
                                         <i class="bi bi-lock-fill"></i>
                                     </button>
                                 }
@@ -150,7 +151,7 @@
         <div class="admin-pagination">
             @for (int i = 1; i <= totalPages; i++)
             {
-                <a href="/Admin/Users?page=@i&search=@search&filter=@filter"
+                <a href="@Url.Action("Users", "Admin", new { page = i, search, filter })"
                    class="page-btn @(i == currentPage ? "page-btn-active" : "")">@i</a>
             }
         </div>

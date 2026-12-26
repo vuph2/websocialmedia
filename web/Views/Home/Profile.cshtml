@@ -2,233 +2,830 @@
 @{
     ViewData["Title"] = $"{Model.FirstName}'s Profile";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var fullName = $"{Model.FirstName} {Model.LastName}".Trim();
+    var initial = string.IsNullOrEmpty(Model.FirstName) ? 'U' : Model.FirstName[0];
+    var isAdmin = Model.Roles.Contains("Admin");
+    var isMod = Model.Roles.Contains("Moderator");
 }
 <p hidden id="nexus-view-marker">HOME_PROFILE</p>
 
 @section Styles {
 <style>
-    .profile-header {
-        border-radius: 24px;
-        padding: 2.5rem;
-        margin-bottom: 2rem;
-        display: flex;
-        gap: 2.5rem;
-        align-items: center;
+    /* ── Profile Card & Gradient Banner ── */
+    .profile-card {
+        border-radius: 26px;
+        overflow: hidden;
         background: var(--card);
         border: 1px solid var(--border);
+        margin-bottom: 1.5rem;
+    }
+
+    .profile-banner {
+        height: 170px;
+        position: relative;
+        background:
+            radial-gradient(circle at 18% 35%, rgba(255, 77, 109, 0.42) 0%, transparent 55%),
+            radial-gradient(circle at 82% 25%, rgba(139, 92, 246, 0.35) 0%, transparent 55%),
+            linear-gradient(135deg, #1b0d17 0%, #101018 55%, #0d1620 100%);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .profile-banner-pattern {
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+        background-size: 22px 22px;
+        opacity: 0.45;
+    }
+
+    .profile-body {
+        padding: 0 2.2rem 2rem;
+    }
+
+    .profile-top-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1.5rem;
+        margin-top: -64px;
+        margin-bottom: 1.2rem;
+        flex-wrap: wrap;
+        position: relative;
+        z-index: 2;
+    }
+
+    .profile-avatar-wrap {
+        position: relative;
+        flex-shrink: 0;
     }
 
     .profile-avatar-big {
-        width: 140px; height: 140px; border-radius: 36px;
-        object-fit: cover; border: 4px solid var(--border);
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5); flex-shrink: 0;
+        width: 132px; height: 132px; border-radius: 32px;
+        object-fit: cover;
+        border: 4px solid #121216;
+        box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+        background: linear-gradient(135deg, rgba(255, 77, 109, 0.25), rgba(139, 92, 246, 0.25));
+        display: flex; align-items: center; justify-content: center;
+        font-size: 3.2rem; font-family: 'Syne', sans-serif; font-weight: 800; color: #fff;
     }
 
-    .profile-info {
-        flex: 1;
-        min-width: 0;
+    .profile-online-dot {
+        position: absolute;
+        bottom: 6px;
+        right: 6px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 3px solid #121216;
+        background: #6b7280;
+    }
+    .profile-online-dot.online {
+        background: #22c55e;
+        box-shadow: 0 0 12px rgba(34, 197, 94, 0.65);
+    }
+
+    .profile-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        flex-wrap: wrap;
+        padding-bottom: 0.35rem;
+    }
+
+    .profile-name-row {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.25rem;
     }
 
     .profile-info h1 {
-        font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2.5rem;
-        margin: 0 0 0.2rem 0; letter-spacing: -1px;
-        word-wrap: break-word;
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 2rem;
+        margin: 0;
+        letter-spacing: -0.6px;
         word-break: break-word;
-        overflow-wrap: break-word;
     }
 
-    .profile-handle { color: var(--text-muted); font-size: 1.1rem; margin-bottom: 1.2rem; display: block; }
-    .profile-bio { line-height: 1.6; color: #eee; max-width: 500px; margin-bottom: 1.8rem; }
+    .profile-role-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .profile-role-admin { background: rgba(255,77,109,0.16); color: #ff6b86; border: 1px solid rgba(255,77,109,0.35); }
+    .profile-role-mod { background: rgba(139,92,246,0.16); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.35); }
 
-    .profile-stats { display: flex; gap: 2.5rem; margin-bottom: 2rem; }
+    .profile-meta-line {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+        color: var(--text-muted);
+        font-size: 0.9rem;
+        margin-bottom: 0.9rem;
+    }
+
+    .profile-meta-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+    .profile-status-online { color: #4ade80; font-weight: 600; font-size: 0.82rem; }
+    .profile-status-offline { color: var(--text-muted); font-size: 0.82rem; }
+
+    .profile-bio {
+        line-height: 1.6;
+        color: #e6e6eb;
+        max-width: 640px;
+        margin-bottom: 1.3rem;
+        white-space: pre-line;
+        word-break: break-word;
+    }
+
+    .profile-stats {
+        display: flex;
+        gap: 2rem;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
     .stat-item { display: flex; flex-direction: column; }
-    .stat-item.clickable { cursor: pointer; transition: var(--transition); padding: 0.4rem 0.8rem; margin: -0.4rem -0.8rem; border-radius: 12px; }
+    .stat-item.clickable {
+        cursor: pointer;
+        transition: var(--transition);
+        padding: 0.35rem 0.7rem;
+        margin: -0.35rem -0.7rem;
+        border-radius: 12px;
+    }
     .stat-item.clickable:hover { background: rgba(255, 255, 255, 0.05); }
-    .stat-value { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; color: #fff; }
-    .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .stat-value { font-family: 'Inter', sans-serif; font-weight: 800; font-size: 1.25rem; line-height: 1.3; color: #fff; }
+    .stat-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.9px; }
+
+    .mutual-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: rgba(255, 77, 109, 0.1);
+        border: 1px solid rgba(255, 77, 109, 0.28);
+        color: #ff9eb0;
+        padding: 0.38rem 0.85rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: var(--transition);
+    }
+    .mutual-pill:hover { background: rgba(255, 77, 109, 0.2); }
 
     .btn-follow-lg {
-        background: var(--brand); color: #fff; border: none; padding: 0.8rem 2.5rem;
-        border-radius: 14px; font-weight: 700; cursor: pointer; transition: var(--transition);
+        background: var(--brand); color: #fff; border: none; padding: 0.68rem 1.45rem;
+        border-radius: 13px; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: var(--transition);
         box-shadow: 0 4px 15px var(--brand-glow);
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+        text-decoration: none;
     }
-    .btn-follow-lg:hover { transform: translateY(-2px); box-shadow: 0 6px 20px var(--brand-glow); }
-    .btn-follow-lg.unfollow { background: rgba(255,255,255,0.05); border: 1px solid var(--border); box-shadow: none; }
+    .btn-follow-lg:hover { transform: translateY(-2px); box-shadow: 0 6px 20px var(--brand-glow); color: #fff; }
+    .btn-follow-lg.unfollow { background: rgba(255,255,255,0.06); border: 1px solid var(--border); box-shadow: none; color: #e5e5e5; }
     .btn-follow-lg.unfollow:hover { border-color: #ff6b6b; color: #ff6b6b; }
 
-    .section-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; margin: 3rem 0 1.5rem; }
+    /* ── Profile Tabs ── */
+    .profile-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        padding: 0.45rem;
+        border-radius: 18px;
+        margin-bottom: 1.5rem;
+    }
+    .profile-tab-btn {
+        background: transparent;
+        border: 1px solid transparent;
+        color: var(--text-muted);
+        padding: 0.55rem 0.78rem;
+        border-radius: 12px;
+        font-weight: 600;
+        font-size: 0.82rem;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        transition: var(--transition);
+    }
+    .profile-tab-btn:hover { color: #fff; background: rgba(255,255,255,0.04); }
+    .profile-tab-btn.active {
+        background: rgba(255, 77, 109, 0.14);
+        border-color: rgba(255, 77, 109, 0.35);
+        color: var(--brand);
+    }
+    .tab-count-pill {
+        background: rgba(255,255,255,0.08);
+        color: inherit;
+        font-size: 0.72rem;
+        padding: 0.1rem 0.48rem;
+        border-radius: 999px;
+    }
 
-    /* ── Follow List Modal ── */
+    .profile-tab-panel { display: none; }
+    .profile-tab-panel.active { display: block; animation: fadeInUp 0.25s ease; }
+
+    /* ── Post Quick Filter & Quick Composer ── */
+    .post-filter-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.2rem;
+    }
+    .filter-chips { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+    .filter-chip {
+        background: rgba(255,255,255,0.04);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: var(--transition);
+    }
+    .filter-chip:hover { color: #fff; border-color: rgba(255,255,255,0.2); }
+    .filter-chip.active {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+    }
+
+    /* ── Media Grid ── */
+    .media-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+    }
+    .media-tile {
+        position: relative;
+        aspect-ratio: 1 / 1;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: #0d0d12;
+        cursor: pointer;
+    }
+    .media-tile img, .media-tile video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.35s ease;
+    }
+    .media-tile:hover img { transform: scale(1.06); }
+    .media-video-badge {
+        position: absolute;
+        top: 8px; right: 8px;
+        background: rgba(0,0,0,0.65);
+        color: #fff;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    /* ── Friends Grid ── */
+    .friends-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 1rem;
+    }
+    .friend-mini-card {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        padding: 1rem;
+        border-radius: 18px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        text-decoration: none;
+        color: inherit;
+        transition: var(--transition);
+    }
+    .friend-mini-card:hover {
+        border-color: rgba(255, 77, 109, 0.35);
+        transform: translateY(-2px);
+    }
+    .friend-mini-avatar {
+        width: 50px; height: 50px; border-radius: 14px; object-fit: cover; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, rgba(255,77,109,0.2), rgba(139,92,246,0.2));
+        border: 1px solid var(--border); color: var(--brand); font-weight: 800; font-size: 1.1rem;
+    }
+
+    /* ── About Grid ── */
+    .about-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.2rem;
+    }
+    .about-card {
+        padding: 1.5rem;
+        border-radius: 20px;
+    }
+    .about-card h4 {
+        font-family: 'Syne', sans-serif;
+        font-weight: 800;
+        font-size: 1.05rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .about-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.88rem;
+    }
+    .about-row:last-child { border-bottom: none; }
+    .about-row-label { color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem; }
+    .about-row-val { color: #fff; font-weight: 600; }
+
+    /* ── Follow & Quick Edit Modals ── */
     .follow-modal-overlay {
-        position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+        position: fixed; inset: 0; background: rgba(0,0,0,0.68); backdrop-filter: blur(6px);
         z-index: 9000; display: none; align-items: center; justify-content: center;
-        animation: fadeIn 0.2s ease;
     }
     .follow-modal-overlay.active { display: flex; }
-    @@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
     .follow-modal {
-        background: var(--card); border: 1px solid var(--border); border-radius: 24px;
-        width: 100%; max-width: 460px; max-height: 70vh; display: flex; flex-direction: column;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.5); animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        background: #14141b; border: 1px solid var(--border); border-radius: 24px;
+        width: 100%; max-width: 480px; max-height: 82vh; display: flex; flex-direction: column;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.55);
     }
-    @@keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
     .follow-modal-header {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 1.5rem 1.8rem; border-bottom: 1px solid var(--border);
+        padding: 1.35rem 1.6rem; border-bottom: 1px solid var(--border);
     }
-    .follow-modal-header h3 {
-        font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.3rem; margin: 0;
-    }
+    .follow-modal-header h3 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; margin: 0; }
     .follow-modal-close {
-        background: none; border: none; color: var(--text-muted); font-size: 1.4rem;
-        cursor: pointer; transition: var(--transition); width: 36px; height: 36px;
-        display: flex; align-items: center; justify-content: center; border-radius: 10px;
+        background: none; border: none; color: var(--text-muted); font-size: 1.25rem;
+        cursor: pointer; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 10px;
     }
-    .follow-modal-close:hover { color: #fff; background: rgba(255,255,255,0.05); }
-
-    .follow-modal-body { overflow-y: auto; padding: 1rem 1.5rem; flex: 1; }
+    .follow-modal-close:hover { color: #fff; background: rgba(255,255,255,0.06); }
+    .follow-modal-body { overflow-y: auto; padding: 1.2rem 1.6rem; flex: 1; }
 
     .follow-user-item {
-        display: flex; align-items: center; gap: 1rem; padding: 0.8rem 0.3rem;
-        border-bottom: 1px solid var(--border); transition: var(--transition);
+        display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0.25rem;
+        border-bottom: 1px solid var(--border);
     }
     .follow-user-item:last-child { border-bottom: none; }
-    .follow-user-item:hover { background: rgba(255,255,255,0.02); border-radius: 12px; }
-
     .follow-user-avatar {
-        width: 44px; height: 44px; border-radius: 14px; object-fit: cover;
+        width: 44px; height: 44px; border-radius: 14px; object-fit: cover; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
-        background: linear-gradient(135deg, rgba(255, 77, 109, 0.2), rgba(167, 139, 250, 0.2));
+        background: linear-gradient(135deg, rgba(255,77,109,0.2), rgba(167,139,250,0.2));
         border: 1px solid var(--border); color: var(--brand); font-weight: 800;
-        font-size: 1rem; flex-shrink: 0;
     }
-    img.follow-user-avatar { background: none; }
-
     .follow-user-info { flex: 1; min-width: 0; }
-    .follow-user-name { font-weight: 700; font-size: 0.95rem; color: #fff; }
-    .follow-user-name a { color: #fff; text-decoration: none; }
+    .follow-user-name a { color: #fff; text-decoration: none; font-weight: 700; font-size: 0.94rem; }
     .follow-user-name a:hover { color: var(--brand); }
-    .follow-user-bio { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
+    .follow-user-bio { font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .follow-user-btn {
         background: rgba(255,255,255,0.05); border: 1px solid var(--border);
-        color: #fff; font-size: 0.8rem; font-weight: 700; padding: 0.4rem 1rem;
-        border-radius: 10px; cursor: pointer; transition: var(--transition); white-space: nowrap;
+        color: #fff; font-size: 0.8rem; font-weight: 700; padding: 0.4rem 0.95rem;
+        border-radius: 10px; cursor: pointer; transition: var(--transition);
     }
-    .follow-user-btn:hover { border-color: var(--brand); color: var(--brand); }
     .follow-user-btn.following { background: var(--brand); border-color: var(--brand); }
-    .follow-user-btn.following:hover { background: rgba(255,77,109,0.2); }
-
-    .follow-empty { text-align: center; padding: 3rem 1rem; color: var(--text-muted); }
-    .follow-empty i { font-size: 2.5rem; display: block; margin-bottom: 1rem; opacity: 0.4; }
-
-    .follow-loading { text-align: center; padding: 3rem; }
+    .follow-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); }
+    .follow-empty i { font-size: 2.4rem; display: block; margin-bottom: 0.75rem; opacity: 0.4; }
+    .follow-loading { text-align: center; padding: 2.5rem; }
     .follow-loading .spinner {
         width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.1);
-        border-top-color: var(--brand); border-radius: 50%;
-        animation: spin 0.8s linear infinite; margin: 0 auto;
+        border-top-color: var(--brand); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto;
     }
 
+    .quick-input {
+        width: 100%;
+        background: rgba(255,255,255,0.05);
+        border: 1px solid var(--border);
+        color: #fff;
+        border-radius: 12px;
+        padding: 0.65rem 0.9rem;
+        font-size: 0.9rem;
+        font-family: inherit;
+    }
+    .quick-input:focus { outline: none; border-color: var(--brand); }
+
     @@media (max-width: 768px) {
-        .profile-header { flex-direction: column; text-align: center; }
-        .profile-stats { justify-content: center; }
-        .follow-modal { margin: 1rem; max-height: 85vh; }
+        .profile-body { padding: 0 1.2rem 1.5rem; }
+        .profile-top-row { flex-direction: column; align-items: flex-start; }
+        .media-grid { grid-template-columns: repeat(2, 1fr); }
+        .about-grid { grid-template-columns: 1fr; }
     }
 </style>
 }
 
 <div class="profile-page">
-    <div class="profile-header glass-effect">
-        @if (!string.IsNullOrEmpty(Model.ProfilePictureUrl))
-        {
-            <img src="@Model.ProfilePictureUrl" class="profile-avatar-big" alt=""/>
-        }
-        else
-        {
-            <div class="profile-avatar-big glass-effect" style="display:flex; align-items:center; justify-content:center; font-size:3.5rem; font-family:'Syne';">@Model.FirstName[0]</div>
-        }
-        
-        <div class="profile-info">
-            <h1>@Model.FirstName @Model.LastName</h1>
-            <span class="profile-handle">@@@Model.Email.Split('@')[0]</span>
-            
-            <p class="profile-bio">@(string.IsNullOrEmpty(Model.Bio) ? "Explore the Nexus universe." : Model.Bio)</p>
-            
-            <div class="profile-stats">
-                <div class="stat-item">
-                    <span class="stat-value">@Model.PostCount</span>
-                    <span class="stat-label">Posts</span>
-                </div>
-                <div class="stat-item clickable" onclick="openFollowModal('followers')">
-                    <span class="stat-value" id="stat-followers">@ViewBag.FollowerCount</span>
-                    <span class="stat-label">Followers</span>
-                </div>
-                <div class="stat-item clickable" onclick="openFollowModal('following')">
-                    <span class="stat-value" id="stat-following">@ViewBag.FollowingCount</span>
-                    <span class="stat-label">Following</span>
-                </div>
-            </div>
+    <!-- ── Profile Header Card ── -->
+    <div class="profile-card">
+        <div class="profile-banner">
+            <div class="profile-banner-pattern"></div>
+        </div>
 
-            <div class="profile-actions" id="friendship-actions" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                @if (Model.UserId != User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
-                {
-                    if (Model.FriendshipStatus == "Friends") {
-                        <button class="btn-check-friends" style="display:flex; align-items:center; background:var(--card); border:1px solid rgba(74,222,128,0.5); color:#4ade80; box-shadow:none; cursor:default; padding:0.8rem 2.5rem; border-radius:14px; font-weight:700;"><i class="bi bi-check-circle-fill me-2"></i> Friends</button>
-                        <button type="button" class="btn-follow-lg unfollow" title="Unfriend" style="padding:0.8rem 1.2rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-person-x-fill"></i></button>
-                    } else if (Model.FriendshipStatus == "PendingSent") {
-                        <button class="btn-pending-sent" style="display:flex; align-items:center; background:var(--card); border:1px solid var(--border); color:var(--text-muted); box-shadow:none; cursor:default; padding:0.8rem 2.5rem; border-radius:14px; font-weight:700;"><i class="bi bi-clock me-2"></i> Request Sent</button>
-                        <button type="button" class="btn-follow-lg unfollow" title="Cancel Request" style="padding:0.8rem 1.2rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-x-lg"></i></button>
-                    } else if (Model.FriendshipStatus == "PendingReceived") {
-                        <button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AcceptFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-person-check-fill me-2"></i> Accept</button>
-                        <button type="button" class="btn-follow-lg unfollow" title="Decline" style="padding:0.8rem 1.2rem;" onclick="performFriendshipAction('DeclineFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-x-lg"></i></button>
-                    } else {
-                        <button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AddFriend', { targetUserId: '@Model.UserId' }, this)"><i class="bi bi-person-plus-fill me-2"></i> Add Friend</button>
-                    }
-
-                    <button class="btn-follow-lg @(ViewBag.IsFollowing ? "unfollow" : "")" style="padding:0.8rem 1.2rem; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:#fff; box-shadow:none;" onclick="toggleFollow('@Model.UserId', this)" title="@(ViewBag.IsFollowing ? "Unfollow" : "Follow")">
-                        <i class="bi @(ViewBag.IsFollowing ? "bi-eye-slash" : "bi-eye")"></i>
-                    </button>
-                    <button class="btn-follow-lg unfollow" style="padding: 0.8rem 1.2rem;" onclick="location.href='/Chat/Index?userId=@Model.UserId'" title="Chat"><i class="bi bi-chat-dots"></i></button>
-
-                    @if (ViewBag.IsBlockedByMe == true)
+        <div class="profile-body">
+            <div class="profile-top-row">
+                <div class="profile-avatar-wrap">
+                    @if (!string.IsNullOrEmpty(Model.ProfilePictureUrl))
                     {
-                        <button class="btn-follow-lg unfollow" style="padding:0.8rem 1.2rem;border-color:rgba(239,68,68,0.4);color:#ef4444;" onclick="unblockUserAction('@Model.UserId')" title="Bỏ chặn">
-                            <i class="bi bi-slash-circle-fill"></i>
-                        </button>
+                        <img src="@Model.ProfilePictureUrl" id="profileAvatarImg" class="profile-avatar-big" alt="@fullName" />
                     }
                     else
                     {
-                        <button class="btn-follow-lg unfollow" style="padding:0.8rem 1.2rem;" onclick="blockUserAction('@Model.UserId')" title="Chặn người dùng">
-                            <i class="bi bi-slash-circle"></i>
-                        </button>
+                        <div id="profileAvatarPlaceholder" class="profile-avatar-big">@initial</div>
                     }
-                }
-                else
-                {
-                    <a href="@Url.Action("Settings", "Home")" class="btn-follow-lg" style="background:rgba(255,255,255,0.05); border:1px solid var(--border); color:#fff; text-decoration:none; display:inline-block; box-shadow:none;">Edit Profile</a>
-                }
+                    <span class="profile-online-dot @(Model.IsOnline ? "online" : "")"
+                          title="@(Model.IsOnline ? "Đang trực tuyến" : "Ngoại tuyến")"></span>
+                </div>
+
+                <div class="profile-actions" id="friendship-actions">
+                    @if (!Model.IsOwnProfile)
+                    {
+                        if (Model.FriendshipStatus == "Friends")
+                        {
+                            <button class="btn-check-friends" style="display:inline-flex;align-items:center;gap:0.4rem;background:var(--card);border:1px solid rgba(74,222,128,0.5);color:#4ade80;cursor:default;padding:0.68rem 1.35rem;border-radius:13px;font-weight:700;font-size:0.88rem;"><i class="bi bi-check-circle-fill"></i> Bạn bè</button>
+                            <button type="button" class="btn-follow-lg unfollow" title="Hủy kết bạn" style="padding:0.68rem 0.95rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-person-x-fill"></i></button>
+                        }
+                        else if (Model.FriendshipStatus == "PendingSent")
+                        {
+                            <button class="btn-pending-sent" style="display:inline-flex;align-items:center;gap:0.4rem;background:var(--card);border:1px solid var(--border);color:var(--text-muted);cursor:default;padding:0.68rem 1.35rem;border-radius:13px;font-weight:700;font-size:0.88rem;"><i class="bi bi-clock"></i> Đã gửi lời mời</button>
+                            <button type="button" class="btn-follow-lg unfollow" title="Hủy lời mời" style="padding:0.68rem 0.95rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-x-lg"></i></button>
+                        }
+                        else if (Model.FriendshipStatus == "PendingReceived")
+                        {
+                            <button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AcceptFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-person-check-fill"></i> Chấp nhận</button>
+                            <button type="button" class="btn-follow-lg unfollow" title="Từ chối" style="padding:0.68rem 0.95rem;" onclick="performFriendshipAction('DeclineFriend', { friendshipId: @Model.FriendshipId, userId: '@Model.UserId' }, this)"><i class="bi bi-x-lg"></i></button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AddFriend', { targetUserId: '@Model.UserId' }, this)"><i class="bi bi-person-plus-fill"></i> Kết bạn</button>
+                        }
+
+                        <button class="btn-follow-lg unfollow @(ViewBag.IsFollowing ? "following" : "")" style="padding:0.68rem 1rem;" onclick="toggleFollow('@Model.UserId', this)" title="@(ViewBag.IsFollowing ? "Bỏ theo dõi" : "Theo dõi")">
+                            @(ViewBag.IsFollowing ? "Unfollow" : "Follow")
+                        </button>
+                        <button class="btn-follow-lg unfollow" style="padding:0.68rem 0.95rem;" onclick="location.href='/Chat/Index?userId=@Model.UserId'" title="Nhắn tin">
+                            <i class="bi bi-chat-dots"></i>
+                        </button>
+
+                        @if (ViewBag.IsBlockedByMe == true)
+                        {
+                            <button class="btn-follow-lg unfollow" style="padding:0.68rem 0.95rem;border-color:rgba(239,68,68,0.45);color:#ef4444;" onclick="unblockUserAction('@Model.UserId')" title="Bỏ chặn">
+                                <i class="bi bi-slash-circle-fill"></i>
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="btn-follow-lg unfollow" style="padding:0.68rem 0.95rem;" onclick="blockUserAction('@Model.UserId')" title="Chặn người dùng">
+                                <i class="bi bi-slash-circle"></i>
+                            </button>
+                        }
+                    }
+                    else
+                    {
+                        <button type="button" class="btn-follow-lg" onclick="openQuickEditModal()">
+                            <i class="bi bi-pencil-square"></i> Chỉnh sửa nhanh
+                        </button>
+                        <a href="@Url.Action("Settings", "Home")" class="btn-follow-lg unfollow" title="Cài đặt & Đổi mật khẩu">
+                            <i class="bi bi-shield-lock"></i> Bảo mật
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <div class="profile-info">
+                <div class="profile-name-row">
+                    <h1 id="profileFullName">@fullName</h1>
+                    @if (isAdmin)
+                    {
+                        <span class="profile-role-badge profile-role-admin"><i class="bi bi-shield-fill-check"></i> Admin</span>
+                    }
+                    else if (isMod)
+                    {
+                        <span class="profile-role-badge profile-role-mod"><i class="bi bi-patch-check-fill"></i> Moderator</span>
+                    }
+                </div>
+
+                <div class="profile-meta-line">
+                    <span class="profile-meta-chip">@@@Model.Email.Split('@')[0]</span>
+                    <span class="profile-meta-chip"><i class="bi bi-calendar3"></i> Tham gia Tháng @Model.CreatedAt.ToString("MM/yyyy")</span>
+                    <span class="profile-meta-chip @(Model.IsOnline ? "profile-status-online" : "profile-status-offline")">
+                        <i class="bi bi-circle-fill" style="font-size:0.5rem;"></i> @(Model.IsOnline ? "Đang hoạt động" : "Ngoại tuyến")
+                    </span>
+                </div>
+
+                <p class="profile-bio" id="profileBioText">@(string.IsNullOrEmpty(Model.Bio) ? "Khám phá vũ trụ Nexus." : Model.Bio)</p>
+
+                <div class="profile-stats">
+                    <div class="stat-item">
+                        <span class="stat-value">@Model.PostCount</span>
+                        <span class="stat-label">Bài viết</span>
+                    </div>
+                    <div class="stat-item clickable" onclick="openFollowModal('followers')">
+                        <span class="stat-value" id="stat-followers">@ViewBag.FollowerCount</span>
+                        <span class="stat-label">Followers</span>
+                    </div>
+                    <div class="stat-item clickable" onclick="openFollowModal('following')">
+                        <span class="stat-value" id="stat-following">@ViewBag.FollowingCount</span>
+                        <span class="stat-label">Following</span>
+                    </div>
+                    <div class="stat-item clickable" onclick="switchProfileTab('friends')">
+                        <span class="stat-value">@Model.FriendCount</span>
+                        <span class="stat-label">Bạn bè</span>
+                    </div>
+                    @if (!Model.IsOwnProfile && Model.MutualFriendCount > 0)
+                    {
+                        <span class="mutual-pill" onclick="switchProfileTab('friends')">
+                            <i class="bi bi-people-fill"></i> @Model.MutualFriendCount bạn chung
+                        </span>
+                    }
+                </div>
             </div>
         </div>
     </div>
 
-    <h2 class="section-title">Timeline</h2>
-    <div class="profile-posts">
-        @if (!Model.Posts.Any())
+    <!-- ── Profile Navigation Tabs ── -->
+    <div class="profile-tabs glass-effect">
+        <button type="button" class="profile-tab-btn active" data-tab="posts" onclick="switchProfileTab('posts')">
+            <i class="bi bi-grid-1x2-fill"></i> Bài viết <span class="tab-count-pill">@Model.PostCount</span>
+        </button>
+        <button type="button" class="profile-tab-btn" data-tab="media" onclick="switchProfileTab('media')">
+            <i class="bi bi-images"></i> Ảnh &amp; Video <span class="tab-count-pill">@Model.MediaItems.Count</span>
+        </button>
+        <button type="button" class="profile-tab-btn" data-tab="friends" onclick="switchProfileTab('friends')">
+            <i class="bi bi-people-fill"></i> Bạn bè <span class="tab-count-pill">@Model.FriendCount</span>
+        </button>
+        @if (Model.IsOwnProfile)
         {
-            <div class="glass-effect" style="padding:4rem; text-align:center; border-radius:24px;">
-                <p style="color:var(--text-muted);">No posts shared yet.</p>
+            <button type="button" class="profile-tab-btn" data-tab="liked" onclick="switchProfileTab('liked')">
+                <i class="bi bi-heart-fill"></i> Đã thích <span class="tab-count-pill">@Model.LikedPosts.Count</span>
+            </button>
+        }
+        <button type="button" class="profile-tab-btn" data-tab="about" onclick="switchProfileTab('about')">
+            <i class="bi bi-person-vcard"></i> Giới thiệu
+        </button>
+    </div>
+
+    <!-- ── TAB 1: BÀI VIẾT ── -->
+    <div id="tab-panel-posts" class="profile-tab-panel active">
+        @if (Model.IsOwnProfile)
+        {
+            <div class="glass-effect" style="padding:1.15rem 1.35rem; margin-bottom:1.25rem; display:flex; align-items:center; gap:0.9rem; flex-wrap:wrap;">
+                <a href="@Url.Action("CreatePost", "Home")" style="flex:1; min-width:200px; height:42px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:14px; padding:0 1rem; color:var(--text-muted); font-size:0.9rem; display:flex; align-items:center; text-decoration:none;">
+                    @Model.FirstName ơi, bạn đang nghĩ gì thế?
+                </a>
+                <div style="display:flex; gap:0.65rem;">
+                    <a href="@Url.Action("CreatePost", "Home")?type=media" class="filter-chip" style="text-decoration:none;"><i class="bi bi-image" style="color:#4ade80;"></i> Ảnh/File</a>
+                    <a href="@Url.Action("CreatePost", "Home")?type=poll" class="filter-chip" style="text-decoration:none;"><i class="bi bi-bar-chart-line" style="color:#a78bfa;"></i> Khảo sát</a>
+                </div>
+            </div>
+        }
+
+        @if (Model.Posts.Any())
+        {
+            <div class="post-filter-bar">
+                <div class="filter-chips">
+                    <button type="button" class="filter-chip active" onclick="filterProfilePosts('all', this)">Tất cả</button>
+                    <button type="button" class="filter-chip" onclick="filterProfilePosts('media', this)"><i class="bi bi-images me-1"></i>Ảnh &amp; Video</button>
+                    <button type="button" class="filter-chip" onclick="filterProfilePosts('poll', this)"><i class="bi bi-bar-chart-line me-1"></i>Khảo sát</button>
+                    @if (Model.IsOwnProfile)
+                    {
+                        <button type="button" class="filter-chip" onclick="filterProfilePosts('private', this)"><i class="bi bi-lock-fill me-1"></i>Chỉ mình tôi</button>
+                    }
+                </div>
+            </div>
+
+            <div class="profile-posts" id="profilePostsContainer">
+                @await Html.PartialAsync("_PostList", Model.Posts)
+            </div>
+            <div id="profileFilterEmpty" class="glass-effect" style="display:none; padding:3rem; text-align:center; border-radius:20px; color:var(--text-muted);">
+                Không có bài viết nào khớp với bộ lọc này.
             </div>
         }
         else
         {
-            @await Html.PartialAsync("_PostList", Model.Posts)
+            <div class="glass-effect" style="padding:3.5rem; text-align:center; border-radius:22px; color:var(--text-muted);">
+                <i class="bi bi-newspaper" style="font-size:2.5rem; opacity:0.4; display:block; margin-bottom:0.8rem;"></i>
+                <p style="margin:0;">Chưa có bài viết nào được chia sẻ.</p>
+            </div>
+        }
+    </div>
+
+    <!-- ── TAB 2: ẢNH & VIDEO ── -->
+    <div id="tab-panel-media" class="profile-tab-panel">
+        @if (Model.MediaItems.Any())
+        {
+            <div class="media-grid">
+                @foreach (var item in Model.MediaItems)
+                {
+                    <div class="media-tile">
+                        @if (item.MediaType == "video")
+                        {
+                            <video src="@item.Url" controls preload="metadata"></video>
+                            <span class="media-video-badge"><i class="bi bi-play-fill"></i> Video</span>
+                        }
+                        else
+                        {
+                            <img src="@item.Url" data-url="@item.Url" onclick="openLightbox(this.dataset.url)" alt="Media" loading="lazy" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="glass-effect" style="padding:3.5rem; text-align:center; border-radius:22px; color:var(--text-muted);">
+                <i class="bi bi-images" style="font-size:2.5rem; opacity:0.4; display:block; margin-bottom:0.8rem;"></i>
+                <p style="margin:0;">Chưa có ảnh hoặc video nào.</p>
+            </div>
+        }
+    </div>
+
+    <!-- ── TAB 3: BẠN BÈ & BẠN CHUNG ── -->
+    <div id="tab-panel-friends" class="profile-tab-panel">
+        @if (!Model.IsOwnProfile && Model.MutualFriends.Any())
+        {
+            <div style="margin-bottom:1.8rem;">
+                <h4 style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;margin-bottom:0.9rem;color:#ff9eb0;">
+                    <i class="bi bi-people-fill me-2"></i>Bạn chung (@Model.MutualFriends.Count)
+                </h4>
+                <div class="friends-grid">
+                    @foreach (var mf in Model.MutualFriends)
+                    {
+                        <a href="@Url.Action("Profile", "Home", new { id = mf.Id })" class="friend-mini-card" style="border-color:rgba(255,77,109,0.25);">
+                            @if (!string.IsNullOrEmpty(mf.Avatar))
+                            {
+                                <img src="@mf.Avatar" class="friend-mini-avatar" alt="" />
+                            }
+                            else
+                            {
+                                <div class="friend-mini-avatar">@(string.IsNullOrEmpty(mf.Name) ? 'U' : mf.Name[0])</div>
+                            }
+                            <div style="min-width:0;">
+                                <div style="font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@mf.Name</div>
+                                <div style="font-size:0.78rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@(mf.Bio ?? "Bạn chung")</div>
+                            </div>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+
+        <h4 style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.05rem;margin-bottom:0.9rem;">
+            Tất cả bạn bè (@Model.Friends.Count)
+        </h4>
+        @if (Model.Friends.Any())
+        {
+            <div class="friends-grid">
+                @foreach (var f in Model.Friends)
+                {
+                    <a href="@Url.Action("Profile", "Home", new { id = f.Id })" class="friend-mini-card">
+                        @if (!string.IsNullOrEmpty(f.Avatar))
+                        {
+                            <img src="@f.Avatar" class="friend-mini-avatar" alt="" />
+                        }
+                        else
+                        {
+                            <div class="friend-mini-avatar">@(string.IsNullOrEmpty(f.Name) ? 'U' : f.Name[0])</div>
+                        }
+                        <div style="min-width:0;">
+                            <div style="font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@f.Name</div>
+                            <div style="font-size:0.78rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@(f.Bio ?? "Thành viên Nexus")</div>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="glass-effect" style="padding:3rem; text-align:center; border-radius:22px; color:var(--text-muted);">
+                <i class="bi bi-people" style="font-size:2.4rem; opacity:0.4; display:block; margin-bottom:0.7rem;"></i>
+                <p style="margin:0;">Chưa có bạn bè nào.</p>
+            </div>
+        }
+    </div>
+
+    <!-- ── TAB 4: ĐÃ THÍCH (CHỈ CHÍNH CHỦ) ── -->
+    @if (Model.IsOwnProfile)
+    {
+        <div id="tab-panel-liked" class="profile-tab-panel">
+            @if (Model.LikedPosts.Any())
+            {
+                @await Html.PartialAsync("_PostList", Model.LikedPosts)
+            }
+            else
+            {
+                <div class="glass-effect" style="padding:3.5rem; text-align:center; border-radius:22px; color:var(--text-muted);">
+                    <i class="bi bi-heart" style="font-size:2.5rem; opacity:0.4; display:block; margin-bottom:0.8rem;"></i>
+                    <p style="margin:0;">Bạn chưa thả cảm xúc cho bài viết nào.</p>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- ── TAB 5: GIỚI THIỆU & QUẢN LÝ CHẶN ── -->
+    <div id="tab-panel-about" class="profile-tab-panel">
+        <div class="about-grid">
+            <div class="about-card glass-effect">
+                <h4><i class="bi bi-person-lines-fill" style="color:var(--brand);"></i> Thông tin cá nhân</h4>
+                <p style="color:#ddd; font-size:0.9rem; line-height:1.6; margin-bottom:1.1rem;" id="aboutBioText">
+                    @(string.IsNullOrEmpty(Model.Bio) ? "Chưa cập nhật tiểu sử." : Model.Bio)
+                </p>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-at"></i> Tên định danh</span>
+                    <span class="about-row-val">@@@Model.Email.Split('@')[0]</span>
+                </div>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-calendar-check"></i> Ngày tham gia</span>
+                    <span class="about-row-val">@Model.CreatedAt.ToString("dd/MM/yyyy")</span>
+                </div>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-award"></i> Vai trò</span>
+                    <span class="about-row-val">@(Model.Roles.Any() ? string.Join(", ", Model.Roles) : "User")</span>
+                </div>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-activity"></i> Trạng thái</span>
+                    <span class="about-row-val" style="color:@(Model.IsOnline ? "#4ade80" : "var(--text-muted)");">
+                        @(Model.IsOnline ? "Đang trực tuyến" : "Ngoại tuyến")
+                    </span>
+                </div>
+            </div>
+
+            <div class="about-card glass-effect">
+                <h4><i class="bi bi-bar-chart-fill" style="color:var(--brand);"></i> Thống kê hoạt động</h4>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-file-richtext"></i> Tổng bài viết hiển thị</span>
+                    <span class="about-row-val">@Model.PostCount</span>
+                </div>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-heart-fill"></i> Tổng cảm xúc nhận được</span>
+                    <span class="about-row-val">@Model.TotalLikesReceived</span>
+                </div>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-images"></i> Ảnh &amp; Video đã đăng</span>
+                    <span class="about-row-val">@Model.MediaItems.Count</span>
+                </div>
+                <div class="about-row">
+                    <span class="about-row-label"><i class="bi bi-people"></i> Bạn bè</span>
+                    <span class="about-row-val">@Model.FriendCount</span>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.IsOwnProfile)
+        {
+            <div class="about-card glass-effect" style="margin-top:1.2rem;">
+                <h4><i class="bi bi-slash-circle-fill" style="color:#ef4444;"></i> Danh sách tài khoản đã chặn (@Model.BlockedUsers.Count)</h4>
+                @if (!Model.BlockedUsers.Any())
+                {
+                    <p style="color:var(--text-muted); font-size:0.88rem; margin:0;">Bạn chưa chặn tài khoản nào.</p>
+                }
+                else
+                {
+                    @foreach (var b in Model.BlockedUsers)
+                    {
+                        <div class="follow-user-item">
+                            @if (!string.IsNullOrEmpty(b.Avatar))
+                            {
+                                <img src="@b.Avatar" class="follow-user-avatar" alt="" />
+                            }
+                            else
+                            {
+                                <div class="follow-user-avatar">@(string.IsNullOrEmpty(b.FullName) ? 'U' : b.FullName[0])</div>
+                            }
+                            <div class="follow-user-info">
+                                <div style="font-weight:700;color:#fff;font-size:0.92rem;">@b.FullName</div>
+                                <div class="follow-user-bio">Đã chặn ngày @b.BlockedAt.ToString("dd/MM/yyyy")</div>
+                            </div>
+                            <button type="button" class="follow-user-btn" onclick="unblockUserAction('@b.UserId')">
+                                Bỏ chặn
+                            </button>
+                        </div>
+                    }
+                }
+            </div>
         }
     </div>
 </div>
 
-<!-- Follow/Following Modal -->
+<!-- ── Follow / Following Modal ── -->
 <div class="follow-modal-overlay" id="followModalOverlay" onclick="if(event.target===this) closeFollowModal()">
     <div class="follow-modal">
         <div class="follow-modal-header">
@@ -241,95 +838,204 @@
     </div>
 </div>
 
+<!-- ── Quick Edit Profile Modal (Chính chủ) ── -->
+@if (Model.IsOwnProfile)
+{
+    <div class="follow-modal-overlay" id="quickEditModalOverlay" onclick="if(event.target===this) closeQuickEditModal()">
+        <div class="follow-modal">
+            <div class="follow-modal-header">
+                <h3><i class="bi bi-pencil-square me-2" style="color:var(--brand);"></i>Chỉnh sửa hồ sơ</h3>
+                <button class="follow-modal-close" onclick="closeQuickEditModal()"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="follow-modal-body">
+                <form id="quickEditForm" onsubmit="submitQuickEdit(event)" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.2rem;">
+                        <img id="quickAvatarPreview"
+                             src="@(string.IsNullOrEmpty(Model.ProfilePictureUrl) ? "" : Model.ProfilePictureUrl)"
+                             style="width:64px; height:64px; border-radius:18px; object-fit:cover; border:2px solid var(--border); display:@(string.IsNullOrEmpty(Model.ProfilePictureUrl) ? "none" : "block");" alt="" />
+                        <div style="flex:1;">
+                            <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">Ảnh đại diện mới (JPG, PNG, GIF, WEBP ≤ 5MB)</label>
+                            <input type="file" name="profilePictureFile" id="quickAvatarInput" accept=".jpg,.jpeg,.png,.gif,.webp" class="quick-input" style="padding:0.45rem;" onchange="previewQuickAvatar(this)" />
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:0.9rem;">
+                        <div>
+                            <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">Họ / First Name</label>
+                            <input type="text" name="firstName" id="quickFirstName" value="@Model.FirstName" maxlength="50" required class="quick-input" />
+                        </div>
+                        <div>
+                            <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">Tên / Last Name</label>
+                            <input type="text" name="lastName" id="quickLastName" value="@Model.LastName" maxlength="50" required class="quick-input" />
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:1.2rem;">
+                        <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;">Tiểu sử (Bio)</label>
+                        <textarea name="bio" id="quickBio" rows="3" maxlength="500" class="quick-input"
+                                  oninput="document.getElementById('quickBioCount').textContent = this.value.length">@Model.Bio</textarea>
+                        <div style="text-align:right;font-size:0.74rem;color:var(--text-muted);margin-top:0.25rem;">
+                            <span id="quickBioCount">@(Model.Bio?.Length ?? 0)</span>/500
+                        </div>
+                    </div>
+
+                    <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+                        <button type="button" class="btn-follow-lg unfollow" onclick="closeQuickEditModal()">Hủy</button>
+                        <button type="submit" class="btn-follow-lg" id="quickEditSaveBtn">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script>
         const profileUserId = '@Model.UserId';
-        const currentUserId = '@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value';
 
+        // ── Chuyển đổi Tab trên trang Profile ──
+        function switchProfileTab(tabName) {
+            document.querySelectorAll('.profile-tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tabName);
+            });
+            document.querySelectorAll('.profile-tab-panel').forEach(panel => {
+                panel.classList.toggle('active', panel.id === `tab-panel-${tabName}`);
+            });
+        }
+
+        // ── Bộ lọc nhanh bài viết trên Tab Bài viết ──
+        function filterProfilePosts(filter, btn) {
+            document.querySelectorAll('.post-filter-bar .filter-chip').forEach(c => c.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+
+            const container = document.getElementById('profilePostsContainer');
+            if (!container) return;
+
+            let visibleCount = 0;
+            container.querySelectorAll(':scope > .post-card').forEach(card => {
+                const postType = card.dataset.postType || 'text';
+                const privacy = card.dataset.privacy || 'public';
+                const hasMedia = card.dataset.hasMedia === 'true';
+
+                let show = true;
+                if (filter === 'media') show = hasMedia;
+                else if (filter === 'poll') show = postType === 'poll';
+                else if (filter === 'private') show = privacy === 'private';
+
+                card.style.display = show ? '' : 'none';
+                if (show) visibleCount++;
+            });
+
+            const emptyEl = document.getElementById('profileFilterEmpty');
+            if (emptyEl) emptyEl.style.display = visibleCount === 0 ? 'block' : 'none';
+        }
+
+        // ── Modal Chỉnh sửa nhanh (Quick Edit) ──
+        function openQuickEditModal() {
+            const ov = document.getElementById('quickEditModalOverlay');
+            if (!ov) return;
+            ov.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeQuickEditModal() {
+            const ov = document.getElementById('quickEditModalOverlay');
+            if (!ov) return;
+            ov.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+        function previewQuickAvatar(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            const prev = document.getElementById('quickAvatarPreview');
+            if (prev) {
+                prev.src = URL.createObjectURL(file);
+                prev.style.display = 'block';
+            }
+        }
+        async function submitQuickEdit(e) {
+            e.preventDefault();
+            const form = e.target;
+            const btn = document.getElementById('quickEditSaveBtn');
+            btn.disabled = true;
+            btn.textContent = 'Đang lưu...';
+
+            try {
+                const fd = new FormData(form);
+                const res = await fetch('/Home/QuickUpdateProfile', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (data.success) {
+                    // Cập nhật trực tiếp giao diện bằng textContent an toàn (chống XSS)
+                    const nameEl = document.getElementById('profileFullName');
+                    if (nameEl) nameEl.textContent = `${data.firstName} ${data.lastName}`.trim();
+
+                    const bioVal = data.bio || 'Khám phá vũ trụ Nexus.';
+                    const bioEl = document.getElementById('profileBioText');
+                    if (bioEl) bioEl.textContent = bioVal;
+                    const aboutBio = document.getElementById('aboutBioText');
+                    if (aboutBio) aboutBio.textContent = data.bio || 'Chưa cập nhật tiểu sử.';
+
+                    if (data.profilePictureUrl && safeMediaUrl(data.profilePictureUrl)) {
+                        const existingImg = document.getElementById('profileAvatarImg');
+                        if (existingImg) {
+                            existingImg.src = data.profilePictureUrl;
+                        } else {
+                            location.reload();
+                            return;
+                        }
+                    }
+
+                    closeQuickEditModal();
+                    showToast(data.message || 'Cập nhật hồ sơ thành công!', 'bi-check-circle-fill');
+                } else {
+                    showToast(data.message || 'Không thể cập nhật hồ sơ.', 'bi-exclamation-triangle-fill');
+                }
+            } catch {
+                showToast('Đã xảy ra lỗi khi lưu hồ sơ.', 'bi-exclamation-octagon-fill');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Lưu thay đổi';
+            }
+        }
+
+        // ── Cập nhật nút Kết bạn theo thời gian thực qua SignalR ──
         function updateFriendshipUI(userId, status, friendshipId) {
             if (userId !== profileUserId) return;
-
             const container = document.getElementById('friendship-actions');
             if (!container) return;
 
-            // Save the follow and chat buttons which are always at the end
-            const extraButtons = Array.from(container.querySelectorAll('button')).filter(b => 
-                b.onclick && (b.onclick.toString().includes('toggleFollow') || b.onclick.toString().includes('Chat/Index'))
-            );
+            const extraButtons = Array.from(container.querySelectorAll('button')).filter(b => {
+                const fn = b.getAttribute('onclick') || '';
+                return fn.includes('toggleFollow') || fn.includes('Chat/Index') || fn.includes('blockUserAction') || fn.includes('unblockUserAction');
+            });
 
+            const safeUserId = escapeHtml(userId);
+            const safeFriendshipId = Number(friendshipId) || 0;
             let html = '';
             if (status === 'Friends') {
                 html = `
-                    <button class="btn-check-friends" style="display:flex; align-items:center; background:var(--card); border:1px solid rgba(74,222,128,0.5); color:#4ade80; box-shadow:none; cursor:default; padding:0.8rem 2.5rem; border-radius:14px; font-weight:700;"><i class="bi bi-check-circle-fill me-2"></i> Friends</button>
-                    <button type="button" class="btn-follow-lg unfollow" title="Unfriend" style="padding:0.8rem 1.2rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: ${friendshipId}, userId: '${userId}' }, this)"><i class="bi bi-person-x-fill"></i></button>
+                    <button class="btn-check-friends" style="display:inline-flex;align-items:center;gap:0.4rem;background:var(--card);border:1px solid rgba(74,222,128,0.5);color:#4ade80;cursor:default;padding:0.68rem 1.35rem;border-radius:13px;font-weight:700;font-size:0.88rem;"><i class="bi bi-check-circle-fill"></i> Bạn bè</button>
+                    <button type="button" class="btn-follow-lg unfollow" title="Hủy kết bạn" style="padding:0.68rem 0.95rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: ${safeFriendshipId}, userId: '${safeUserId}' }, this)"><i class="bi bi-person-x-fill"></i></button>
                 `;
             } else if (status === 'PendingSent') {
                 html = `
-                    <button class="btn-pending-sent" style="display:flex; align-items:center; background:var(--card); border:1px solid var(--border); color:var(--text-muted); box-shadow:none; cursor:default; padding:0.8rem 2.5rem; border-radius:14px; font-weight:700;"><i class="bi bi-clock me-2"></i> Request Sent</button>
-                    <button type="button" class="btn-follow-lg unfollow" title="Cancel Request" style="padding:0.8rem 1.2rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: ${friendshipId}, userId: '${userId}' }, this)"><i class="bi bi-x-lg"></i></button>
+                    <button class="btn-pending-sent" style="display:inline-flex;align-items:center;gap:0.4rem;background:var(--card);border:1px solid var(--border);color:var(--text-muted);cursor:default;padding:0.68rem 1.35rem;border-radius:13px;font-weight:700;font-size:0.88rem;"><i class="bi bi-clock"></i> Đã gửi lời mời</button>
+                    <button type="button" class="btn-follow-lg unfollow" title="Hủy lời mời" style="padding:0.68rem 0.95rem;" onclick="performFriendshipAction('RemoveFriend', { friendshipId: ${safeFriendshipId}, userId: '${safeUserId}' }, this)"><i class="bi bi-x-lg"></i></button>
                 `;
             } else if (status === 'PendingReceived') {
                 html = `
-                    <button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AcceptFriend', { friendshipId: ${friendshipId}, userId: '${userId}' }, this)"><i class="bi bi-person-check-fill me-2"></i> Accept</button>
-                    <button type="button" class="btn-follow-lg unfollow" title="Decline" style="padding:0.8rem 1.2rem;" onclick="performFriendshipAction('DeclineFriend', { friendshipId: ${friendshipId}, userId: '${userId}' }, this)"><i class="bi bi-x-lg"></i></button>
+                    <button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AcceptFriend', { friendshipId: ${safeFriendshipId}, userId: '${safeUserId}' }, this)"><i class="bi bi-person-check-fill"></i> Chấp nhận</button>
+                    <button type="button" class="btn-follow-lg unfollow" title="Từ chối" style="padding:0.68rem 0.95rem;" onclick="performFriendshipAction('DeclineFriend', { friendshipId: ${safeFriendshipId}, userId: '${safeUserId}' }, this)"><i class="bi bi-x-lg"></i></button>
                 `;
             } else {
-                html = `<button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AddFriend', { targetUserId: '${userId}' }, this)"><i class="bi bi-person-plus-fill me-2"></i> Add Friend</button>`;
+                html = `<button type="button" class="btn-follow-lg" onclick="performFriendshipAction('AddFriend', { targetUserId: '${safeUserId}' }, this)"><i class="bi bi-person-plus-fill"></i> Kết bạn</button>`;
             }
 
             container.innerHTML = html;
             extraButtons.forEach(btn => container.appendChild(btn));
         }
 
-        async function toggleLike(postId, btn) {
-            btn.style.transform = 'scale(1.2)';
-            setTimeout(() => btn.style.transform = 'scale(1)', 150);
-            const res  = await fetch('/Home/ToggleLike', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            btn.classList.toggle('liked', data.liked);
-            const icon = btn.querySelector('i');
-            icon.className = data.liked ? 'bi bi-heart-fill' : 'bi bi-heart';
-            const card = document.getElementById(`post-${postId}`);
-            const likeSpan = card.querySelector('.reaction-info');
-            if (likeSpan) likeSpan.innerHTML = `<i class="bi bi-heart-fill" style="color:var(--brand);"></i> ${data.likeCount}`;
-        }
-        function toggleComments(postId) {
-            document.getElementById(`comments-${postId}`).classList.toggle('open');
-        }
-        async function sendComment(postId) {
-            const input = document.getElementById(`commentInput-${postId}`);
-            const content = input.value.trim();
-            if(!content) return;
-            const res = await fetch('/Home/AddComment', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&content=${encodeURIComponent(content)}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            input.value = '';
-            const list = document.querySelector(`#comments-${postId} .comments-list`);
-            const div = document.createElement('div');
-            div.className = 'comment-item';
-            div.innerHTML = `<div class="comment-avatar">${data.authorName[0]}</div><div class="comment-bubble"><div class="comment-author">${data.authorName}</div><div class="comment-text">${data.content}</div></div>`;
-            list.appendChild(div);
-        }
-        async function deletePost(postId) {
-            if(!confirm('Delete post?')) return;
-            const res = await fetch('/Home/DeletePost', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            if(data.success) {
-                const el = document.getElementById(`post-${postId}`);
-                el.style.opacity = '0';
-                setTimeout(() => el.remove(), 300);
-            }
-        }
-
-        // ── Follow Modal ──
+        // ── Follow / Following Modal ──
         function openFollowModal(type) {
             const overlay = document.getElementById('followModalOverlay');
             const title = document.getElementById('followModalTitle');
@@ -340,14 +1046,14 @@
             overlay.classList.add('active');
             document.body.style.overflow = 'hidden';
 
-            const endpoint = type === 'followers' 
-                ? `/Home/GetFollowers?userId=${profileUserId}` 
-                : `/Home/GetFollowing?userId=${profileUserId}`;
+            const endpoint = type === 'followers'
+                ? `/Home/GetFollowers?userId=${encodeURIComponent(profileUserId)}`
+                : `/Home/GetFollowing?userId=${encodeURIComponent(profileUserId)}`;
 
             fetch(endpoint)
                 .then(r => r.json())
                 .then(users => renderFollowList(users, body))
-                .catch(() => { body.innerHTML = '<div class="follow-empty"><i class="bi bi-exclamation-circle"></i>Failed to load</div>'; });
+                .catch(() => { body.innerHTML = '<div class="follow-empty"><i class="bi bi-exclamation-circle"></i>Không thể tải danh sách</div>'; });
         }
 
         function closeFollowModal() {
@@ -355,34 +1061,71 @@
             document.body.style.overflow = '';
         }
 
-        // Close on Escape key
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFollowModal(); });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeFollowModal();
+                closeQuickEditModal();
+            }
+        });
 
         function renderFollowList(users, container) {
             if (!users.length) {
-                container.innerHTML = '<div class="follow-empty"><i class="bi bi-people"></i>No users yet</div>';
+                container.innerHTML = '<div class="follow-empty"><i class="bi bi-people"></i>Chưa có người dùng nào</div>';
                 return;
             }
 
-            container.innerHTML = users.map(u => `
-                <div class="follow-user-item" id="follow-item-${u.id}">
-                    <a href="/Home/Profile/${u.id}">
-                        ${u.avatar 
-                            ? `<img src="${u.avatar}" class="follow-user-avatar" alt=""/>` 
-                            : `<div class="follow-user-avatar">${u.name[0]}</div>`}
-                    </a>
-                    <div class="follow-user-info">
-                        <div class="follow-user-name"><a href="/Home/Profile/${u.id}">${u.name}</a></div>
-                        <div class="follow-user-bio">${u.bio || 'Nexus user'}</div>
-                    </div>
-                    ${u.isMe ? '' : `
-                        <button class="follow-user-btn ${u.isFollowedByMe ? 'following' : ''}" 
-                                onclick="modalToggleFollow('${u.id}', this)">
-                            ${u.isFollowedByMe ? 'Following' : 'Follow'}
-                        </button>
-                    `}
-                </div>
-            `).join('');
+            container.textContent = '';
+            users.forEach(u => {
+                const item = document.createElement('div');
+                item.className = 'follow-user-item';
+                item.id = `follow-item-${u.id}`;
+
+                const profileHref = `/Home/Profile/${encodeURIComponent(u.id)}`;
+                const link = document.createElement('a');
+                link.href = profileHref;
+
+                const safeAv = safeMediaUrl(u.avatar);
+                if (safeAv) {
+                    const img = document.createElement('img');
+                    img.src = safeAv;
+                    img.className = 'follow-user-avatar';
+                    img.alt = '';
+                    link.appendChild(img);
+                } else {
+                    const ph = document.createElement('div');
+                    ph.className = 'follow-user-avatar';
+                    ph.textContent = (u.name || 'U').charAt(0);
+                    link.appendChild(ph);
+                }
+
+                const info = document.createElement('div');
+                info.className = 'follow-user-info';
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'follow-user-name';
+                const nameA = document.createElement('a');
+                nameA.href = profileHref;
+                nameA.textContent = u.name || 'User';
+                nameDiv.appendChild(nameA);
+
+                const bioDiv = document.createElement('div');
+                bioDiv.className = 'follow-user-bio';
+                bioDiv.textContent = u.bio || 'Thành viên Nexus';
+                info.appendChild(nameDiv);
+                info.appendChild(bioDiv);
+
+                item.appendChild(link);
+                item.appendChild(info);
+
+                if (!u.isMe) {
+                    const btn = document.createElement('button');
+                    btn.className = `follow-user-btn ${u.isFollowedByMe ? 'following' : ''}`;
+                    btn.textContent = u.isFollowedByMe ? 'Following' : 'Follow';
+                    btn.addEventListener('click', () => modalToggleFollow(u.id, btn));
+                    item.appendChild(btn);
+                }
+
+                container.appendChild(item);
+            });
         }
 
         async function modalToggleFollow(userId, btn) {
@@ -392,7 +1135,7 @@
             const res = await fetch('/Home/ToggleFollow', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: `userId=${userId}&__RequestVerificationToken=${getToken()}`
+                body: `userId=${encodeURIComponent(userId)}&__RequestVerificationToken=${encodeURIComponent(getToken())}`
             });
             const data = await res.json();
 
@@ -404,7 +1147,6 @@
                 btn.textContent = 'Follow';
             }
 
-            // Update profile page counts
             if (data.followerCount !== undefined) {
                 const el = document.getElementById('stat-followers');
                 if (el) el.textContent = data.followerCount;

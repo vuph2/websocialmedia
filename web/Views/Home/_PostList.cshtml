@@ -2,7 +2,11 @@
 
 @foreach (var post in Model)
 {
-    <div class="post-card glass-effect" id="post-@post.Id">
+    var hasMedia = (post.ImageUrls != null && post.ImageUrls.Any()) || !string.IsNullOrEmpty(post.ImageUrl);
+    <div class="post-card glass-effect" id="post-@post.Id"
+         data-post-type="@post.PostType"
+         data-privacy="@post.Privacy"
+         data-has-media="@(hasMedia ? "true" : "false")">
         <div class="post-header">
             <div class="post-meta" style="display:flex;align-items:center;gap:.8rem;">
                 <a href="@Url.Action("Profile","Home",new{id=post.AuthorId})" style="text-decoration:none;">
@@ -18,6 +22,10 @@
                     </div>
                     <div class="post-time">
                         @post.CreatedAt.ToString("MMM d · h:mm tt")
+                        @if (post.Privacy == "private")
+                        { <span title="Chỉ mình tôi" style="margin-left:.35rem;color:var(--text-muted);"><i class="bi bi-lock-fill"></i></span> }
+                        else if (post.Privacy == "followers")
+                        { <span title="Người theo dõi" style="margin-left:.35rem;color:var(--text-muted);"><i class="bi bi-people-fill"></i></span> }
                         @if (post.UpdatedAt.HasValue){ <span style="color:var(--text-muted);font-size:.75rem;"> · edited</span> }
                     </div>
                 </div>
@@ -60,9 +68,9 @@
         { <div class="post-body" id="post-body-@post.Id">@web.Helpers.HtmlFormatter.FormatPostContent(post.Content)</div> }
 
         @{
-            var mediaExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".mp4", ".webm", ".ogg", ".mov", ".avi", ".mp3", ".wav" };
-            var videoExtensions = new[] { ".mp4", ".webm", ".ogg", ".mov", ".avi" };
-            var audioExtensions = new[] { ".mp3", ".wav" };
+            var mediaExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp4", ".webm", ".ogg", ".mov", ".mp3", ".wav" };
+            var videoExtensions = new[] { ".mp4", ".webm", ".mov" };
+            var audioExtensions = new[] { ".mp3", ".wav", ".ogg" };
 
             var allUrls = new List<string>();
             if (post.ImageUrls != null && post.ImageUrls.Any())
@@ -105,7 +113,7 @@
                     }
                     else
                     {
-                        <img src="@url" class="post-image" onclick="openLightbox('@url')" style="cursor:zoom-in;" alt=""/>
+                        <img src="@url" class="post-image" data-url="@url" onclick="openLightbox(this.dataset.url)" style="cursor:zoom-in;" alt=""/>
                     }
                 </div>
             }
@@ -134,7 +142,7 @@
                             }
                             else
                             {
-                                <img src="@url" onclick="openLightbox('@url')" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" alt=""/>
+                                <img src="@url" data-url="@url" onclick="openLightbox(this.dataset.url)" style="width:100%; height:100%; object-fit:cover; cursor:zoom-in;" alt=""/>
                             }
                         </div>
                     }
@@ -299,57 +307,3 @@
         </div>
     </div>
 }
-
-<!-- Edit Post Modal -->
-<div id="editPostModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;align-items:center;justify-content:center;">
-    <div style="background:#1a1a2e;border:1px solid var(--border);border-radius:20px;padding:1.8rem;width:100%;max-width:520px;margin:1rem;">
-        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.1rem;margin-bottom:1rem;"><i class="bi bi-pencil me-2" style="color:var(--brand);"></i>Edit Post</div>
-        <input type="hidden" id="editPostId"/>
-        <textarea id="editPostContent" maxlength="2000" rows="4"
-                  style="background:rgba(255,255,255,.05);border:1px solid var(--border);color:#fff;width:100%;border-radius:12px;padding:.8rem 1rem;font-size:.95rem;resize:vertical;font-family:inherit;"></textarea>
-        <div style="display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem;">
-            <button onclick="closeEditPost()" style="background:#333;border:none;color:#ccc;padding:.5rem 1.2rem;border-radius:10px;cursor:pointer;">Cancel</button>
-            <button onclick="saveEditPost()" style="background:var(--brand);border:none;color:#fff;padding:.5rem 1.2rem;border-radius:10px;font-weight:700;cursor:pointer;">Save Changes</button>
-        </div>
-    </div>
-</div>
-
-<!-- Lightbox Modal -->
-<div id="nexusLightbox" onclick="closeLightbox()" style="
-    display:none; position:fixed; inset:0; z-index:9999;
-    background:rgba(0,0,0,0.92); backdrop-filter:blur(8px);
-    align-items:center; justify-content:center; cursor:zoom-out;
-    animation: fadeInLightbox 0.2s ease;">
-    <button onclick="closeLightbox()" style="
-        position:absolute; top:1.2rem; right:1.5rem;
-        background:rgba(255,255,255,0.1); border:none; color:#fff;
-        font-size:1.8rem; width:44px; height:44px; border-radius:50%;
-        cursor:pointer; display:flex; align-items:center; justify-content:center;
-        transition:background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'"
-        onmouseout="this.style.background='rgba(255,255,255,0.1)'">&times;</button>
-    <img id="nexusLightboxImg" src="" onclick="event.stopPropagation()" style="
-        max-width:92vw; max-height:92vh; object-fit:contain;
-        border-radius:12px; box-shadow:0 8px 48px rgba(0,0,0,0.6);
-        cursor:default;" alt="Preview"/>
-</div>
-
-<style>
-@@keyframes fadeInLightbox { from { opacity:0; } to { opacity:1; } }
-</style>
-
-<script>
-    function openLightbox(url) {
-        var lb = document.getElementById('nexusLightbox');
-        document.getElementById('nexusLightboxImg').src = url;
-        lb.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-    }
-    function closeLightbox() {
-        document.getElementById('nexusLightbox').style.display = 'none';
-        document.getElementById('nexusLightboxImg').src = '';
-        document.body.style.overflow = '';
-    }
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') closeLightbox();
-    });
-</script>

@@ -73,6 +73,7 @@ namespace web.Models
         public string Content { get; set; } = string.Empty;
         public string? ImageUrl { get; set; }
         public string PostType { get; set; } = "text";
+        public string Privacy { get; set; } = "public";
         public string? Feeling { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
@@ -151,6 +152,22 @@ namespace web.Models
     }
 
     // ── Profile ───────────────────────────────────────────────────
+    public class ProfileMediaItemViewModel
+    {
+        public int PostId { get; set; }
+        public string Url { get; set; } = string.Empty;
+        public string MediaType { get; set; } = "image"; // "image" hoặc "video"
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class BlockedUserItemViewModel
+    {
+        public string UserId { get; set; } = string.Empty;
+        public string FullName { get; set; } = string.Empty;
+        public string? Avatar { get; set; }
+        public DateTime BlockedAt { get; set; }
+    }
+
     public class ProfileViewModel
     {
         public string UserId { get; set; } = string.Empty;
@@ -161,9 +178,20 @@ namespace web.Models
         public string? ProfilePictureUrl { get; set; }
         public DateTime CreatedAt { get; set; }
         public int PostCount { get; set; }
+        public bool IsOwnProfile { get; set; }
+        public bool IsOnline { get; set; }
+        public List<string> Roles { get; set; } = new();
+        public int TotalLikesReceived { get; set; }
+        public int FriendCount { get; set; }
+        public int MutualFriendCount { get; set; }
         public string FriendshipStatus { get; set; } = "None"; // "None", "PendingReceived", "PendingSent", "Friends"
         public int FriendshipId { get; set; } // Nếu có pending hoặc friend
         public List<PostFeedViewModel> Posts { get; set; } = new();
+        public List<ProfileMediaItemViewModel> MediaItems { get; set; } = new();
+        public List<FriendUserViewModel> Friends { get; set; } = new();
+        public List<FriendUserViewModel> MutualFriends { get; set; } = new();
+        public List<PostFeedViewModel> LikedPosts { get; set; } = new();
+        public List<BlockedUserItemViewModel> BlockedUsers { get; set; } = new();
 
         // For editing
         public IFormFile? NewProfilePicture { get; set; }
@@ -241,12 +269,12 @@ namespace web.Models
         public string? CurrentPassword { get; set; }
 
         [Required]
-        [StringLength(100, ErrorMessage = "The {0} must be at least {2} characters long.", MinimumLength = 6)]
+        [StringLength(100, ErrorMessage = "Mật khẩu mới phải có từ {2} đến {1} ký tự.", MinimumLength = 8)]
         [DataType(DataType.Password)]
         public string NewPassword { get; set; } = string.Empty;
 
         [DataType(DataType.Password)]
-        [Compare("NewPassword", ErrorMessage = "The new password and confirmation password do not match.")]
+        [Compare("NewPassword", ErrorMessage = "Mật khẩu xác nhận không khớp.")]
         public string ConfirmPassword { get; set; } = string.Empty;
     }
 
