@@ -365,6 +365,8 @@
         line-height: 1.5;
         font-family: 'Inter', sans-serif;
         transition: var(--transition);
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,0.18) transparent;
     }
     .chat-input:focus {
         outline: none;
@@ -479,7 +481,7 @@
                             }
                             else
                             {
-                                <div class="conv-avatar-initial">@c.OtherUserName[0]</div>
+                                <div class="conv-avatar-initial">@(string.IsNullOrEmpty(c.OtherUserName) ? 'U' : c.OtherUserName[0])</div>
                             }
                             @if (c.IsOnline)
                             {
@@ -517,7 +519,7 @@
                     }
                     else
                     {
-                        <div class="conv-avatar-initial">@Model.ActiveRecipientName?[0]</div>
+                        <div class="conv-avatar-initial">@(string.IsNullOrEmpty(Model.ActiveRecipientName) ? 'U' : Model.ActiveRecipientName[0])</div>
                     }
                     @if (Model.ActiveRecipientOnline)
                     {
@@ -558,7 +560,7 @@
                             {
                                 if (msg.MediaType == "image")
                                 {
-                                    <div style="margin-bottom:5px;"><img src="@msg.MediaUrl" style="max-width:100%; border-radius:10px; cursor:pointer;" onclick="window.open('@msg.MediaUrl','_blank')" /></div>
+                                    <div style="margin-bottom:5px;"><img src="@msg.MediaUrl" data-url="@msg.MediaUrl" style="max-width:100%; border-radius:10px; cursor:pointer;" onclick="openLightbox(this.dataset.url)" alt="Image" /></div>
                                 }
                                 else if (msg.MediaType == "video")
                                 {
@@ -570,7 +572,7 @@
                                 }
                                 else
                                 {
-                                    <div style="margin-bottom:5px;"><a href="@msg.MediaUrl" target="_blank" style="color:#fff; text-decoration:underline;"><i class="bi bi-file-earmark"></i> Download File</a></div>
+                                    <div style="margin-bottom:5px;"><a href="@msg.MediaUrl" target="_blank" rel="noopener noreferrer" download style="color:#fff; text-decoration:underline;"><i class="bi bi-file-earmark"></i> Download File</a></div>
                                 }
                             }
                             @Html.Raw(msg.Content)
@@ -715,6 +717,9 @@
                 pendingMedia = { url: data.url, type: data.type };
                 showChatMediaPreview(data.url, data.type, file.name);
                 sendBtn.disabled = false;
+            } else {
+                showToast(data.message || 'Tệp không hợp lệ', 'bi-exclamation-triangle-fill');
+                input.value = '';
             }
         } catch (e) {
             showToast('Upload failed', 'bi-exclamation-circle');
@@ -803,32 +808,62 @@
         group.className = `msg-group ${isMine ? 'mine' : 'theirs'}`;
         group.dataset.msgId = data.id;
         
-        // Use a temporary div to decode content or just trust the SignalR payload if sanitized
-        // For SignalR, we'll implement a simple client-side version or fetch formatted from server
-        // To keep it simple and consistent with the server-side formatter:
-        let mediaHtml = '';
-        if (data.mediaUrl) {
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+
+        const safeUrl = safeMediaUrl(data.mediaUrl);
+        if (safeUrl) {
+            const mediaWrap = document.createElement('div');
+            mediaWrap.style.marginBottom = '5px';
             if (data.mediaType === 'image') {
-                mediaHtml = `<div style="margin-bottom:5px;"><img src="${data.mediaUrl}" style="max-width:100%; border-radius:10px; cursor:pointer;" onclick="window.open('${data.mediaUrl}','_blank')" /></div>`;
+                const img = document.createElement('img');
+                img.src = safeUrl;
+                img.alt = 'Image';
+                img.style.cssText = 'max-width:100%; border-radius:10px; cursor:pointer;';
+                img.addEventListener('click', () => openLightbox(safeUrl));
+                mediaWrap.appendChild(img);
             } else if (data.mediaType === 'video') {
-                mediaHtml = `<div style="margin-bottom:5px;"><video src="${data.mediaUrl}" controls style="max-width:100%; border-radius:10px;"></video></div>`;
+                const vid = document.createElement('video');
+                vid.src = safeUrl;
+                vid.controls = true;
+                vid.style.cssText = 'max-width:100%; border-radius:10px;';
+                mediaWrap.appendChild(vid);
             } else if (data.mediaType === 'audio') {
-                mediaHtml = `<div style="margin-bottom:5px;"><audio src="${data.mediaUrl}" controls style="max-width:100%;"></audio></div>`;
+                const aud = document.createElement('audio');
+                aud.src = safeUrl;
+                aud.controls = true;
+                aud.style.cssText = 'max-width:100%;';
+                mediaWrap.appendChild(aud);
             } else {
-                mediaHtml = `<div style="margin-bottom:5px;"><a href="${data.mediaUrl}" target="_blank" style="color:#fff; text-decoration:underline;"><i class="bi bi-file-earmark"></i> Download File</a></div>`;
+                const link = document.createElement('a');
+                link.href = safeUrl;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.setAttribute('download', '');
+                link.style.cssText = 'color:#fff; text-decoration:underline;';
+                link.innerHTML = '<i class="bi bi-file-earmark"></i> Download File';
+                mediaWrap.appendChild(link);
             }
+            bubble.appendChild(mediaWrap);
         }
 
-        group.innerHTML = `
-            <div class="msg-bubble">
-                ${mediaHtml}
-                ${data.content || ''}
-            </div>
-            <div class="msg-time">
-                ${time}
-                ${isMine ? '<i class="bi bi-check2"></i>' : ''}
-            </div>
-        `;
+        if (data.content) {
+            const textWrap = document.createElement('span');
+            textWrap.innerHTML = data.content;
+            bubble.appendChild(textWrap);
+        }
+
+        const timeDiv = document.createElement('div');
+        timeDiv.className = 'msg-time';
+        timeDiv.textContent = time + ' ';
+        if (isMine) {
+            const checkIcon = document.createElement('i');
+            checkIcon.className = 'bi bi-check2';
+            timeDiv.appendChild(checkIcon);
+        }
+
+        group.appendChild(bubble);
+        group.appendChild(timeDiv);
 
         // Insert before typing indicator
         if (typing) {
@@ -845,7 +880,8 @@
         if (item) {
             const preview = item.querySelector('.conv-preview');
             if (preview) {
-                preview.textContent = data.content.length > 40 ? data.content.substring(0, 40) + '…' : data.content;
+                const rawPreview = data.plainTextPreview || '';
+                preview.textContent = rawPreview.length > 40 ? rawPreview.substring(0, 40) + '…' : rawPreview;
                 preview.classList.add('unread');
             }
             const time = item.querySelector('.conv-time');
@@ -912,20 +948,38 @@
                 if (!users.length) {
                     searchResults.innerHTML = '<div style="padding:1rem;color:var(--text-muted);font-size:0.85rem;text-align:center;">No users found</div>';
                 } else {
-                    searchResults.innerHTML = users.map(u => `
-                        <a href="/Chat/Index?userId=${u.id}" class="search-user-item">
-                            ${u.avatar
-                                ? `<img src="${u.avatar}" class="user-avatar" alt="" />`
-                                : `<div class="user-initial">${u.name[0]}</div>`
-                            }
-                            <div>
-                                <div style="font-weight:700;color:#fff;font-size:0.9rem;">${escapeHtml(u.name)}</div>
-                                <div style="font-size:0.75rem;color:${u.isOnline ? '#4ade80' : 'var(--text-muted)'};">
-                                    ${u.isOnline ? '● Online' : '○ Offline'}
-                                </div>
-                            </div>
-                        </a>
-                    `).join('');
+                    searchResults.textContent = '';
+                    users.forEach(u => {
+                        const a = document.createElement('a');
+                        a.href = `/Chat/Index?userId=${encodeURIComponent(u.id)}`;
+                        a.className = 'search-user-item';
+
+                        const safeAv = safeMediaUrl(u.avatar);
+                        if (safeAv) {
+                            const img = document.createElement('img');
+                            img.src = safeAv;
+                            img.className = 'user-avatar';
+                            img.alt = '';
+                            a.appendChild(img);
+                        } else {
+                            const init = document.createElement('div');
+                            init.className = 'user-initial';
+                            init.textContent = (u.name || 'U').charAt(0);
+                            a.appendChild(init);
+                        }
+
+                        const info = document.createElement('div');
+                        const nameDiv = document.createElement('div');
+                        nameDiv.style.cssText = 'font-weight:700;color:#fff;font-size:0.9rem;';
+                        nameDiv.textContent = u.name || 'User';
+                        const statusDiv = document.createElement('div');
+                        statusDiv.style.cssText = `font-size:0.75rem;color:${u.isOnline ? '#4ade80' : 'var(--text-muted)'};`;
+                        statusDiv.textContent = u.isOnline ? '● Online' : '○ Offline';
+                        info.appendChild(nameDiv);
+                        info.appendChild(statusDiv);
+                        a.appendChild(info);
+                        searchResults.appendChild(a);
+                    });
                 }
                 searchResults.classList.add('visible');
             }, 300);

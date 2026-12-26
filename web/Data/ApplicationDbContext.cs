@@ -5,57 +5,70 @@ using web.Models;
 
 namespace web.Data
 {
+    /// <summary>
+    /// Ngữ cảnh Entity Framework Core chính quản lý toàn bộ bảng dữ liệu mạng xã hội và bảng Identity.
+    /// Hỗ trợ chạy linh hoạt với cả SQL Server LocalDB (dự án web) và SQLite (dự án server).
+    /// </summary>
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
-            var currentDir = System.IO.Directory.GetCurrentDirectory();
-            var dir = new System.IO.DirectoryInfo(currentDir);
-            string? dataDir = null;
-            while (dir != null)
+            // Chỉ tự động dò tìm thư mục Databases nếu DataDirectory chưa được Program.cs thiết lập trước
+            // (giúp không ghi đè thư mục Data/ của NexusServer SQLite)
+            if (AppDomain.CurrentDomain.GetData("DataDirectory") == null)
             {
-                var candidate = System.IO.Path.Combine(dir.FullName, "Databases");
-                if (System.IO.Directory.Exists(candidate))
+                var currentDir = System.IO.Directory.GetCurrentDirectory();
+                var dir = new System.IO.DirectoryInfo(currentDir);
+                string? dataDir = null;
+                while (dir != null)
                 {
-                    dataDir = candidate;
-                    break;
+                    var candidate = System.IO.Path.Combine(dir.FullName, "Databases");
+                    if (System.IO.Directory.Exists(candidate))
+                    {
+                        dataDir = candidate;
+                        break;
+                    }
+                    var candidateWeb = System.IO.Path.Combine(dir.FullName, "web", "Databases");
+                    if (System.IO.Directory.Exists(candidateWeb))
+                    {
+                        dataDir = candidateWeb;
+                        break;
+                    }
+                    dir = dir.Parent;
                 }
-                var candidateWeb = System.IO.Path.Combine(dir.FullName, "web", "Databases");
-                if (System.IO.Directory.Exists(candidateWeb))
-                {
-                    dataDir = candidateWeb;
-                    break;
-                }
-                dir = dir.Parent;
-            }
 
-            if (dataDir != null)
-            {
-                AppDomain.CurrentDomain.SetData("DataDirectory", dataDir);
+                if (dataDir != null)
+                {
+                    AppDomain.CurrentDomain.SetData("DataDirectory", dataDir);
+                }
             }
         }
 
-        public DbSet<Post> Posts { get; set; }
-        public DbSet<PostLike> PostLikes { get; set; }
-        public DbSet<Comment> Comments { get; set; }
-        public DbSet<PollOption> PollOptions { get; set; }
-        public DbSet<PollVote> PollVotes { get; set; }
-        public DbSet<Follow> Follows { get; set; }
-        public DbSet<Conversation> Conversations { get; set; }
-        public DbSet<ChatMessage> ChatMessages { get; set; }
-        public DbSet<Notification> Notifications { get; set; }
-        public DbSet<PostMedia> PostMedia { get; set; }
+        // Các tập thực thể (DbSet) ánh xạ sang bảng CSDL
+        public DbSet<Post> Posts { get; set; }                  // Bài viết người dùng
+        public DbSet<PostLike> PostLikes { get; set; }          // Cảm xúc (Like/Love/Haha/...) trên bài viết
+        public DbSet<Comment> Comments { get; set; }            // Bình luận bài viết
+        public DbSet<PollOption> PollOptions { get; set; }      // Các phương án trong khảo sát (Poll)
+        public DbSet<PollVote> PollVotes { get; set; }          // Phiếu bình chọn khảo sát
+        public DbSet<Follow> Follows { get; set; }              // Quan hệ theo dõi 1 chiều
+        public DbSet<Conversation> Conversations { get; set; }  // Cuộc hội thoại chat 1-1
+        public DbSet<ChatMessage> ChatMessages { get; set; }    // Tin nhắn trực tiếp trong hội thoại
+        public DbSet<Notification> Notifications { get; set; }  // Thông báo hệ thống & tương tác
+        public DbSet<PostMedia> PostMedia { get; set; }         // Danh sách ảnh/video/tệp đính kèm bài viết
 
-        public DbSet<Friendship> Friendships { get; set; }
-        public DbSet<Story> Stories { get; set; }
-        public DbSet<StoryLike> StoryLikes { get; set; }
-        public DbSet<StoryView> StoryViews { get; set; }
+        public DbSet<Friendship> Friendships { get; set; }      // Quan hệ kết bạn (Pending / Accepted)
+        public DbSet<Story> Stories { get; set; }               // Bản tin ngắn 24 giờ
+        public DbSet<StoryLike> StoryLikes { get; set; }        // Biểu cảm trên Story
+        public DbSet<StoryView> StoryViews { get; set; }        // Lịch sử lượt xem Story
 
-        // New tables for moderation & blocking
-        public DbSet<Report> Reports { get; set; }
-        public DbSet<BlockedUser> BlockedUsers { get; set; }
+        public DbSet<Report> Reports { get; set; }              // Báo cáo vi phạm chờ kiểm duyệt
+        public DbSet<BlockedUser> BlockedUsers { get; set; }    // Danh sách chặn giữa người dùng
 
+        /// <summary>
+        /// Cấu hình tên bảng dạng số ít, chỉ mục duy nhất (Unique Index) và quy tắc xóa khóa ngoại (Fluent API)
+        /// nhằm tránh xung đột Multiple Cascade Paths trên SQL Server.
+        /// </summary>
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);

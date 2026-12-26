@@ -119,7 +119,7 @@
                             @if (!string.IsNullOrEmpty(userStory.AuthorAvatar)) {
                                 <img src="@userStory.AuthorAvatar" style="width:32px; height:32px; border-radius:50%; border:2px solid var(--brand); object-fit:cover;" />
                             } else {
-                                <div style="width:32px; height:32px; border-radius:50%; border:2px solid var(--brand); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:0.8rem; font-weight:bold; color:var(--brand);">@userStory.AuthorName[0]</div>
+                                <div style="width:32px; height:32px; border-radius:50%; border:2px solid var(--brand); background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:0.8rem; font-weight:bold; color:var(--brand);">@(string.IsNullOrEmpty(userStory.AuthorName) ? 'U' : userStory.AuthorName[0])</div>
                             }
                         </div>
                         <div style="position:absolute; bottom:10px; left:10px; right:10px; color:#fff; font-size:0.8rem; font-weight:bold; text-shadow:0px 1px 3px rgba(0,0,0,0.8); line-height:1.2;">
@@ -209,7 +209,7 @@
                             }
                             else
                             {
-                                <div style="width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); font-weight:700; color:var(--brand); border:1px solid var(--border);">@u.Name[0]</div>
+                                <div style="width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); font-weight:700; color:var(--brand); border:1px solid var(--border);">@(string.IsNullOrEmpty(u.Name) ? 'U' : u.Name[0])</div>
                             }
                         </a>
                         <div style="flex-grow:1;">
@@ -243,7 +243,7 @@
             if (!file) return;
 
             if (file.size > 100 * 1024 * 1024) {
-                showToast("Alert", "File size cannot exceed 100MB.", "warning");
+                showToast("File size cannot exceed 100MB.", "bi-exclamation-triangle-fill");
                 document.getElementById('storyInput').value = '';
                 return;
             }
@@ -349,10 +349,18 @@
             document.getElementById('storyViewerTime').innerText = dp.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             
             const avi = document.getElementById('storyViewerAvatar');
-            if(userGroup.authorAvatar) {
-                avi.innerHTML = `<img src="${userGroup.authorAvatar}" style="width:100%; height:100%; object-fit:cover;" />`;
+            avi.textContent = '';
+            const safeAvi = safeMediaUrl(userGroup.authorAvatar);
+            if (safeAvi) {
+                const img = document.createElement('img');
+                img.src = safeAvi;
+                img.style.cssText = 'width:100%; height:100%; object-fit:cover;';
+                avi.appendChild(img);
             } else {
-                avi.innerHTML = `<span style="font-weight:bold; color:var(--brand);">${userGroup.authorName[0]}</span>`;
+                const sp = document.createElement('span');
+                sp.style.cssText = 'font-weight:bold; color:var(--brand);';
+                sp.textContent = (userGroup.authorName || 'U').charAt(0);
+                avi.appendChild(sp);
             }
 
             // Stats vs Reactions
@@ -460,15 +468,34 @@
                 allStats.forEach(s => {
                     const div = document.createElement('div');
                     div.style.cssText = "display:flex; align-items:center; gap:12px; padding:8px;";
-                    div.innerHTML = `
-                        <div style="width:44px; height:44px; border-radius:50%; overflow:hidden; background:var(--surface);">
-                            ${s.userAvatar ? `<img src="${s.userAvatar}" style="width:100%; height:100%; object-fit:cover;" />` : `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--brand); font-weight:700;">${s.userName[0]}</div>`}
-                        </div>
-                        <div style="flex:1;">
-                            <div style="color:#fff; font-weight:600; font-size:0.9rem;">${s.userName}</div>
-                        </div>
-                        ${s.reactionType ? `<div style="font-size:1.2rem;">${emojiMap[s.reactionType]}</div>` : ''}
-                    `;
+                    const avWrap = document.createElement('div');
+                    avWrap.style.cssText = "width:44px; height:44px; border-radius:50%; overflow:hidden; background:var(--surface);";
+                    const safeUAv = safeMediaUrl(s.userAvatar);
+                    if (safeUAv) {
+                        const img = document.createElement('img');
+                        img.src = safeUAv;
+                        img.style.cssText = "width:100%; height:100%; object-fit:cover;";
+                        avWrap.appendChild(img);
+                    } else {
+                        const ph = document.createElement('div');
+                        ph.style.cssText = "width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--brand); font-weight:700;";
+                        ph.textContent = (s.userName || 'U').charAt(0);
+                        avWrap.appendChild(ph);
+                    }
+                    const nameWrap = document.createElement('div');
+                    nameWrap.style.flex = '1';
+                    const nameEl = document.createElement('div');
+                    nameEl.style.cssText = "color:#fff; font-weight:600; font-size:0.9rem;";
+                    nameEl.textContent = s.userName || 'User';
+                    nameWrap.appendChild(nameEl);
+                    div.appendChild(avWrap);
+                    div.appendChild(nameWrap);
+                    if (s.reactionType && emojiMap[s.reactionType]) {
+                        const reactEl = document.createElement('div');
+                        reactEl.style.fontSize = '1.2rem';
+                        reactEl.textContent = emojiMap[s.reactionType];
+                        div.appendChild(reactEl);
+                    }
                     itemsDiv.appendChild(div);
                 });
 
@@ -553,165 +580,6 @@
             if (data.success) {
                 showToast('Đã xóa sạch story', 'bi-trash');
                 setTimeout(() => location.reload(), 1000);
-            }
-        }
-
-        // ── Post Menu ──
-        function togglePostMenu(id){
-            document.querySelectorAll('[id^="post-menu-"]').forEach(m=>{if(m.id!==`post-menu-${id}`)m.style.display='none';});
-            const m=document.getElementById(`post-menu-${id}`);
-            m.style.display=m.style.display==='none'?'block':'none';
-        }
-        document.addEventListener('click',e=>{if(!e.target.closest('.post-menu-toggle')&&!e.target.closest('[id^="post-menu-"]'))document.querySelectorAll('[id^="post-menu-"]').forEach(m=>m.style.display='none');});
-
-        // ── Edit Post ──
-        async function openEditPost(id){
-            document.getElementById(`post-menu-${id}`).style.display='none';
-            const d=await(await fetch(`/Home/GetPost/${id}`)).json();
-            document.getElementById('editPostId').value=id;
-            document.getElementById('editPostContent').value=d.content;
-            document.getElementById('editPostModal').style.display='flex';
-        }
-        function closeEditPost(){document.getElementById('editPostModal').style.display='none';}
-        async function saveEditPost(){
-            const id=document.getElementById('editPostId').value;
-            const content=document.getElementById('editPostContent').value.trim(); if(!content)return;
-            const fd=new FormData(); fd.append('Id',id); fd.append('Content',content); fd.append('Privacy','public'); fd.append('__RequestVerificationToken',getToken());
-            const d=await(await fetch('/Home/EditPost',{method:'POST',body:fd})).json();
-            if(d.success){
-                const bodyEl=document.getElementById(`post-body-${id}`); if(bodyEl)bodyEl.innerHTML=d.content;
-                const timeEl=document.querySelector(`#post-${id} .post-time`);
-                if(timeEl&&!timeEl.querySelector('.edited-tag')){const s=document.createElement('span');s.className='edited-tag';s.style.cssText='color:var(--text-muted);font-size:.75rem;';s.textContent=' · edited';timeEl.appendChild(s);}
-                closeEditPost();
-                showToast('Post updated', 'bi-pencil');
-            }
-        }
-
-        // ── Reaction Picker ──
-        function showPicker(postId) {
-            const el = document.getElementById(`picker-${postId}`);
-            if(el) el.style.display = 'block';
-        }
-
-        function hidePicker(postId) {
-            const el = document.getElementById(`picker-${postId}`);
-            setTimeout(() => {
-                if(el && !el.matches(':hover')) el.style.display = 'none';
-            }, 300);
-        }
-
-        async function toggleLike(postId, btn, type = 'like') {
-            const res  = await fetch('/Home/ToggleLike', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&type=${type}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            
-            const mainBtn = document.getElementById(`like-btn-${postId}`);
-            mainBtn.classList.toggle('liked', data.liked);
-            
-            const iconEl = mainBtn.querySelector('i');
-            const labelEl = mainBtn.querySelector('span');
-            
-            const finalType = data.reactionType || type;
-            const colors = {like:'#0d6efd', love:'#ff4d6d', haha:'#ffc107', wow:'#0dcaf0', sad:'#6c757d', angry:'#dc3545'};
-            const icons = {like:'bi-hand-thumbs-up-fill', love:'bi-heart-fill', haha:'bi-emoji-laughing-fill', wow:'bi-emoji-astonished-fill', sad:'bi-emoji-frown-fill', angry:'bi-emoji-angry-fill'};
-
-            if(data.liked) {
-                iconEl.className = `bi ${icons[finalType]}`;
-                iconEl.style.color = colors[finalType];
-                labelEl.style.color = colors[finalType];
-                labelEl.innerText = finalType.charAt(0).toUpperCase() + finalType.slice(1);
-            } else {
-                iconEl.className = 'bi bi-heart';
-                iconEl.style.color = 'inherit';
-                labelEl.style.color = 'inherit';
-                labelEl.innerText = 'Like';
-            }
-
-            // Update reaction summary bar to match
-            const card = document.getElementById(`post-${postId}`);
-            const likeSpan = card.querySelector('.reaction-info');
-            if (likeSpan) {
-                if (data.liked && data.likeCount > 0) {
-                    likeSpan.innerHTML = `<i class="bi ${icons[finalType]}" style="color:${colors[finalType]};"></i> ${data.likeCount}`;
-                } else {
-                    likeSpan.innerHTML = `<i class="bi bi-heart-fill" style="color:var(--brand);"></i> ${data.likeCount}`;
-                }
-            }
-            
-            const picker = document.getElementById(`picker-${postId}`);
-            if(picker) picker.style.display = 'none';
-        }
-
-        // ── Comments ──
-        function toggleComments(postId) {
-            const el = document.getElementById(`comments-${postId}`);
-            el.style.display = el.style.display === 'none' ? 'block' : 'none';
-        }
-
-        async function loadAllComments(postId){
-            const btn=document.getElementById(`view-all-btn-${postId}`);
-            if(btn)btn.textContent='Loading...';
-            const list=await(await fetch(`/Home/AllComments?postId=${postId}`)).json();
-            const container=document.getElementById(`comments-list-${postId}`);
-            container.innerHTML='';
-            list.forEach(c=>{
-                const d=document.createElement('div'); d.className='comment-item'; d.id=`comment-${c.id}`; d.style.position='relative';
-                d.innerHTML=`
-                    ${c.authorAvatar?`<img src="${c.authorAvatar}" class="comment-avatar" alt=""/>`:`<div class="comment-avatar">${c.authorName[0]}</div>`}
-                    <div class="comment-bubble">
-                        <div class="comment-author">${c.authorName}</div>
-                        <div class="comment-text">${c.content}</div>
-                    </div>
-                    ${c.isOwnComment?`<button onclick="deleteComment(${c.id})" style="position:absolute;right:0;top:0;background:rgba(255,77,109,.15);border:none;color:var(--brand);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:.75rem;" title="Delete"><i class="bi bi-x"></i></button>`:''}`;
-                container.appendChild(d);
-            });
-            if(btn)btn.remove();
-        }
-
-        async function sendComment(postId) {
-            const input = document.getElementById(`commentInput-${postId}`);
-            const content = input.value.trim();
-            if(!content) return;
-            const res = await fetch('/Home/AddComment', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&content=${encodeURIComponent(content)}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            input.value = '';
-            const container = document.getElementById(`comments-list-${postId}`);
-            const div = document.createElement('div');
-            div.className = 'comment-item'; div.id = `comment-${data.commentId}`; div.style.position = 'relative';
-            div.innerHTML = `
-                <div class="comment-avatar">${data.authorName[0]}</div>
-                <div class="comment-bubble"><div class="comment-author">${data.authorName}</div><div class="comment-text">${data.content}</div></div>
-                <button onclick="deleteComment(${data.commentId})" style="position:absolute;right:0;top:0;background:rgba(255,77,109,.15);border:none;color:var(--brand);width:22px;height:22px;border-radius:50%;cursor:pointer;font-size:.75rem;" title="Delete"><i class="bi bi-x"></i></button>`;
-            container.appendChild(div);
-            const cc=document.getElementById(`comment-count-${postId}`);
-            if(cc){const n=parseInt(cc.textContent);cc.textContent=`${n+1} comments`;}
-        }
-
-        async function deleteComment(id){
-            const d=await(await fetch('/Home/DeleteComment',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`commentId=${id}&__RequestVerificationToken=${getToken()}`})).json();
-            if(d.success){const el=document.getElementById(`comment-${id}`);if(el){el.style.opacity='0';el.style.transition='opacity .2s';setTimeout(()=>el.remove(),200);}}
-        }
-
-        // ── Delete Post ──
-        async function deletePost(postId) {
-            if(!confirm('Delete this post?')) return;
-            const res = await fetch('/Home/DeletePost', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            if(data.success) {
-                const el = document.getElementById(`post-${postId}`);
-                el.style.transition = 'opacity .3s, transform .3s';
-                el.style.opacity = '0';
-                el.style.transform = 'scale(.97)';
-                setTimeout(() => el.remove(), 300);
-                showToast('Post deleted', 'bi-trash');
             }
         }
 

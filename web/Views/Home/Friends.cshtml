@@ -45,7 +45,7 @@
                             }
                             else
                             {
-                                <div style="width:70px; height:70px; border-radius:20px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); font-weight:800; color:var(--brand); border:2px solid var(--border); font-size:1.5rem;">@f.Name[0]</div>
+                                <div style="width:70px; height:70px; border-radius:20px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); font-weight:800; color:var(--brand); border:2px solid var(--border); font-size:1.5rem;">@(string.IsNullOrEmpty(f.Name) ? 'U' : f.Name[0])</div>
                             }
                         </a>
                         <div style="flex:1; min-width:0;">
@@ -54,7 +54,7 @@
                             </a>
                             <p style="color:var(--text-muted); font-size:0.85rem; margin:4px 0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@(f.Bio ?? "Active member")</p>
                             <div style="display:flex; gap:10px;">
-                                <a href="@Url.Action("Index","Chat", new { conversationId = 0 })" class="btn-sm-action"><i class="bi bi-chat-dots"></i> Message</a>
+                                <a href="@Url.Action("Index","Chat", new { userId = f.Id })" class="btn-sm-action"><i class="bi bi-chat-dots"></i> Message</a>
                                 <button onclick="removeFriend(@f.FriendshipId, this)" class="btn-sm-action text-danger"><i class="bi bi-person-x"></i> Unfriend</button>
                             </div>
                         </div>
@@ -87,7 +87,7 @@
                             }
                             else
                             {
-                                <div style="width:70px; height:70px; border-radius:20px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); font-weight:800; color:var(--brand); border:2px solid var(--border); font-size:1.5rem;">@r.Name[0]</div>
+                                <div style="width:70px; height:70px; border-radius:20px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.05); font-weight:800; color:var(--brand); border:2px solid var(--border); font-size:1.5rem;">@(string.IsNullOrEmpty(r.Name) ? 'U' : r.Name[0])</div>
                             }
                         </div>
                         <div style="flex:1; min-width:0;">

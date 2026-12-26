@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] — Nexus Admin</title>
+    <script>
+        (function(){try{var t=localStorage.getItem('nexus-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
     <style>
@@ -235,10 +238,10 @@
         /* ── DASHBOARD COLS ── */
         .dashboard-cols {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 1.45fr 1fr;
             gap: 1.5rem;
         }
-        @@media (max-width: 900px) { .dashboard-cols { grid-template-columns: 1fr; } }
+        @@media (max-width: 1100px) { .dashboard-cols { grid-template-columns: 1fr; } }
 
         .dash-card {
             background: var(--card-bg);
@@ -264,16 +267,17 @@
         .dash-table th, .admin-table th {
             background: rgba(255,255,255,0.03);
             color: var(--text-muted);
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             font-weight: 600;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             text-transform: uppercase;
-            padding: 0.8rem 1.2rem;
+            padding: 0.7rem 0.85rem;
             text-align: left;
             border-bottom: 1px solid var(--border);
+            white-space: nowrap;
         }
         .dash-table td, .admin-table td {
-            padding: 0.9rem 1.2rem;
+            padding: 0.75rem 0.85rem;
             border-bottom: 1px solid var(--border);
             vertical-align: middle;
         }
@@ -311,6 +315,7 @@
             border-radius: 20px;
             font-size: 0.75rem;
             font-weight: 600;
+            white-space: nowrap;
         }
         .status-active { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
         .status-blocked { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
@@ -591,6 +596,7 @@
         .toast-success { background: rgba(16,185,129,0.95); color: #fff; }
         .toast-error { background: rgba(239,68,68,0.95); color: #fff; }
     </style>
+    <link href="~/css/theme.css" rel="stylesheet" asp-append-version="true" />
 </head>
 <body>
     <!-- Sidebar -->
@@ -636,6 +642,9 @@
                     <div class="sidebar-user-role">Administrator</div>
                 </div>
             </div>
+            <button type="button" class="btn-admin-ghost theme-toggle-btn" data-theme-toggle onclick="toggleNexusTheme()" style="width:100%;margin-bottom:0.6rem;justify-content:flex-start;">
+                <i class="bi bi-sun-fill"></i> <span data-theme-label>Chế độ sáng</span>
+            </button>
             <form method="post" action="/Account/Logout">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn-logout">
@@ -651,6 +660,7 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

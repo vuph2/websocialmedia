@@ -10,6 +10,9 @@
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
     <title>Create Post – Nexus</title>
+    <script>
+        (function(){try{var t=localStorage.getItem('nexus-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
@@ -182,13 +185,18 @@
 
         @@media(max-width: 850px) { .page-wrap { grid-template-columns: 1fr; } .tips-card { display: none; } }
     </style>
+    <link href="~/css/theme.css" rel="stylesheet" asp-append-version="true" />
 </head>
 <body>
 
 <nav class="navbar">
     <a href="@Url.Action("Index","Home")" class="nav-back"><i class="bi bi-chevron-left"></i> Back to Feed</a>
     <a href="@Url.Action("Index","Home")" class="brand">Nex<span>us</span></a>
-    <div style="width: 100px"></div>
+    <button type="button" class="theme-toggle-btn" data-theme-toggle onclick="toggleNexusTheme()"
+            style="width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--glass);color:var(--text-muted);"
+            title="Chuyển chế độ Sáng/Tối">
+        <i class="bi bi-sun-fill"></i>
+    </button>
 </nav>
 
 <div class="page-wrap">
@@ -218,9 +226,9 @@
             <input type="hidden" name="PostType" id="postTypeInput" value="@postType"/>
             <input type="hidden" name="Feeling"  id="feelingInput"  value=""/>
             
-            <div class="mb-3 d-flex align-items-center gap-2">
+            <div class="mb-3 d-flex align-items-center gap-2" style="padding:1rem 1.5rem 0;">
                 <i class="bi bi-eye text-muted"></i>
-                <select name="Privacy" id="privacyInput" class="form-select form-select-sm" style="width: auto; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #fff; border-radius: 8px;">
+                <select name="Privacy" id="privacyInput" class="form-select form-select-sm" style="width: auto; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #fff; border-radius: 8px;" onchange="document.getElementById('footerPrivacySelect').value=this.value">
                     <option value="public" selected>Public (Everyone)</option>
                     <option value="followers">Followers Only</option>
                     <option value="private">Private (Only Me)</option>
@@ -276,9 +284,9 @@
             </div>
 
             <div class="editor-footer">
-                <select class="privacy-select" onchange="document.getElementById('privacyInput').value=this.value">
+                <select id="footerPrivacySelect" class="privacy-select" onchange="document.getElementById('privacyInput').value=this.value">
                     <option value="public" selected>🌍 Public</option>
-                    <option value="friends">👥 Friends</option>
+                    <option value="followers">👥 Followers</option>
                     <option value="private">🔒 Only Me</option>
                 </select>
                 <button type="submit" class="btn-publish" id="publishBtn">
@@ -397,14 +405,27 @@
                     else if (file.name.endsWith('.pptx') || file.name.endsWith('.ppt')) fileIcon = 'bi-file-earmark-slides-fill';
                     else if (file.name.endsWith('.txt')) fileIcon = 'bi-file-earmark-text-fill';
 
-                    div.innerHTML = `
-                        <div class="file-preview-card" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; width:100%; background:rgba(255,255,255,0.05); border:1px dashed var(--border); border-radius:12px; padding:0.8rem; text-align:center; box-sizing:border-box;">
-                            <i class="bi ${fileIcon}" style="font-size:2rem; color:var(--brand); margin-bottom:0.3rem;"></i>
-                            <div class="file-preview-name" style="font-size:0.7rem; color:#fff; word-break:break-all; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.2;">${file.name}</div>
-                        </div>
-                    `;
+                    const card = document.createElement('div');
+                    card.className = 'file-preview-card';
+                    card.style.cssText = 'display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; width:100%; background:rgba(255,255,255,0.05); border:1px dashed var(--border); border-radius:12px; padding:0.8rem; text-align:center; box-sizing:border-box;';
+                    const icon = document.createElement('i');
+                    icon.className = `bi ${fileIcon}`;
+                    icon.style.cssText = 'font-size:2rem; color:var(--brand); margin-bottom:0.3rem;';
+                    const nameEl = document.createElement('div');
+                    nameEl.className = 'file-preview-name';
+                    nameEl.style.cssText = 'font-size:0.7rem; color:#fff; word-break:break-all; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.2;';
+                    nameEl.textContent = file.name;
+                    card.appendChild(icon);
+                    card.appendChild(nameEl);
+                    div.appendChild(card);
                 }
-                div.innerHTML += `<button type="button" class="preview-remove" style="width:24px; height:24px; font-size:0.7rem;" onclick="removeFile(${index})"><i class="bi bi-x-lg"></i></button>`;
+                const rmBtn = document.createElement('button');
+                rmBtn.type = 'button';
+                rmBtn.className = 'preview-remove';
+                rmBtn.style.cssText = 'width:24px; height:24px; font-size:0.7rem;';
+                rmBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+                rmBtn.addEventListener('click', () => removeFile(index));
+                div.appendChild(rmBtn);
                 grid.appendChild(div);
             }
             reader.readAsDataURL(file);
@@ -447,5 +468,6 @@
     };
 </script>
 
+<script src="~/js/theme.js" asp-append-version="true"></script>
 </body>
 </html>

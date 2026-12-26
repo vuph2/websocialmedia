@@ -1,27 +1,44 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
+using System.Text.RegularExpressions;
+using web.Helpers;
 using web.Models;
 
 namespace web.Controllers
 {
+    /// <summary>
+    /// Controller quản lý xác thực tài khoản: Đăng nhập, Đăng ký, Đăng nhập Google OAuth 2.0,
+    /// Đăng xuất và Đổi mật khẩu (áp dụng Rate Limiting & Account Lockout).
+    /// </summary>
     public class AccountController : Controller
     {
+        private static readonly Regex ValidUsernameRegex = new(@"^[a-zA-Z0-9._-]{3,30}$", RegexOptions.Compiled, TimeSpan.FromMilliseconds(100));
+        private static readonly EmailAddressAttribute EmailValidator = new();
+
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly RoleManager<IdentityRole> _roleManager;
         private readonly GoogleAuthSettings _googleSettings;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
+            RoleManager<IdentityRole> roleManager,
             GoogleAuthSettings googleSettings)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _roleManager = roleManager;
             _googleSettings = googleSettings;
         }
 
+        /// <summary>
+        /// Hiển thị trang Đăng nhập / Đăng ký (tự chuyển về trang chủ nếu người dùng đã đăng nhập).
+        /// </summary>
         // GET /Account/Login
         [HttpGet]
         public IActionResult Login()
@@ -33,9 +50,13 @@ namespace web.Controllers
             return View(new LoginPageViewModel());
         }
 
+        /// <summary>
+        /// Xử lý đăng nhập bằng Email hoặc Username: kiểm tra mật khẩu, kích hoạt khóa tạm (Lockout)
+        /// khi sai liên tiếp và từ chối nếu tài khoản đang bị Admin khóa.
+        /// </summary>
         // POST /Account/Login
-        // Read form values directly — avoids Register fields failing validation
         [HttpPost, ActionName("Login"), ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> LoginPost()
         {
             var email      = Request.Form["Login.Email"].ToString().Trim();
@@ -47,7 +68,7 @@ namespace web.Controllers
 
             if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
             {
-                vm.ErrorMessage = "Please enter your email and password.";
+                vm.ErrorMessage = "Vui lòng nhập email và mật khẩu.";
                 return View(vm);
             }
 
@@ -58,12 +79,18 @@ namespace web.Controllers
                 return View(vm);
             }
 
+            // Enable lockout on repeated failures to mitigate brute-force attacks
             var result = await _signInManager.PasswordSignInAsync(
-                user.UserName!, password, rememberMe, lockoutOnFailure: false);
+                user.UserName!, password, rememberMe, lockoutOnFailure: true);
+
+            if (result.IsLockedOut)
+            {
+                vm.ErrorMessage = "Tài khoản tạm thời bị khóa do đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.";
+                return View(vm);
+            }
 
             if (result.Succeeded)
             {
-                // Check if user is blocked by admin
                 if (user.IsBlocked)
                 {
                     await _signInManager.SignOutAsync();
@@ -77,9 +104,13 @@ namespace web.Controllers
             return View(vm);
         }
 
+        /// <summary>
+        /// Xử lý đăng ký tài khoản mới: kiểm tra định dạng Email/Username/Mật khẩu, tạo người dùng,
+        /// gán vai trò mặc định "User" và đăng nhập ngay.
+        /// </summary>
         // POST /Account/Register
-        // Read form values directly — avoids Login fields failing validation
         [HttpPost, ActionName("Register"), ValidateAntiForgeryToken]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> RegisterPost()
         {
             var firstName       = Request.Form["Register.FirstName"].ToString().Trim();
@@ -92,30 +123,49 @@ namespace web.Controllers
             var vm = new LoginPageViewModel { ActiveTab = "register" };
             ViewData["GoogleEnabled"] = _googleSettings.Enabled;
 
-            // Basic validation
             if (string.IsNullOrEmpty(firstName) || string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
             {
-                vm.ErrorMessage = "Please fill in all required fields.";
+                vm.ErrorMessage = "Vui lòng điền đầy đủ các trường bắt buộc.";
+                return View("Login", vm);
+            }
+
+            if (firstName.Length > 50 || lastName.Length > 50)
+            {
+                vm.ErrorMessage = "Họ và tên không được vượt quá 50 ký tự.";
+                return View("Login", vm);
+            }
+
+            if (!EmailValidator.IsValid(email) || email.Length > 256)
+            {
+                vm.ErrorMessage = "Địa chỉ email không hợp lệ.";
+                return View("Login", vm);
+            }
+
+            if (!string.IsNullOrEmpty(username) && !ValidUsernameRegex.IsMatch(username))
+            {
+                vm.ErrorMessage = "Username phải dài 3-30 ký tự và chỉ gồm chữ cái, số, dấu chấm, gạch dưới hoặc gạch ngang.";
                 return View("Login", vm);
             }
 
             if (password != confirmPassword)
             {
-                vm.ErrorMessage = "Passwords do not match.";
+                vm.ErrorMessage = "Mật khẩu xác nhận không khớp.";
                 return View("Login", vm);
             }
 
-            if (password.Length < 8)
+            if (password.Length < 8 || password.Length > 100)
             {
-                vm.ErrorMessage = "Password must be at least 8 characters.";
+                vm.ErrorMessage = "Mật khẩu phải có từ 8 đến 100 ký tự.";
                 return View("Login", vm);
             }
+
+            var resolvedUserName = string.IsNullOrEmpty(username) ? email : username;
 
             var user = new ApplicationUser
             {
                 FirstName = firstName,
                 LastName  = lastName,
-                UserName  = email,
+                UserName  = resolvedUserName,
                 Email     = email,
                 CreatedAt = DateTime.UtcNow
             };
@@ -124,6 +174,8 @@ namespace web.Controllers
 
             if (result.Succeeded)
             {
+                if (await _roleManager.RoleExistsAsync("User"))
+                    await _userManager.AddToRoleAsync(user, "User");
                 await _signInManager.SignInAsync(user, isPersistent: false);
                 return RedirectToAction("Index", "Home");
             }
@@ -132,6 +184,9 @@ namespace web.Controllers
             return View("Login", vm);
         }
 
+        /// <summary>
+        /// Chuyển hướng người dùng sang trang xác thực Google OAuth 2.0.
+        /// </summary>
         // GET /Account/GoogleLogin
         [HttpGet]
         public IActionResult GoogleLogin()
@@ -147,20 +202,24 @@ namespace web.Controllers
             return Challenge(properties, "Google");
         }
 
+        /// <summary>
+        /// Xử lý phản hồi (callback) từ Google OAuth: đăng nhập tài khoản đã liên kết,
+        /// liên kết tài khoản theo email sẵn có hoặc tự động tạo người dùng mới.
+        /// </summary>
         // GET /Account/GoogleCallback
         [HttpGet]
         public async Task<IActionResult> GoogleCallback(string? remoteError = null)
         {
             if (remoteError != null)
             {
-                TempData["Error"] = $"Google error: {remoteError}";
+                TempData["Error"] = "Đăng nhập Google thất bại. Vui lòng thử lại.";
                 return RedirectToAction("Login");
             }
 
             var info = await _signInManager.GetExternalLoginInfoAsync();
             if (info == null)
             {
-                TempData["Error"] = "Could not load Google info. Please try again.";
+                TempData["Error"] = "Không thể lấy thông tin từ Google. Vui lòng thử lại.";
                 return RedirectToAction("Login");
             }
 
@@ -180,15 +239,19 @@ namespace web.Controllers
                 return RedirectToAction("Index", "Home");
             }
 
-            var email     = info.Principal.FindFirstValue(ClaimTypes.Email) ?? "";
-            var firstName = info.Principal.FindFirstValue(ClaimTypes.GivenName) ?? "User";
-            var lastName  = info.Principal.FindFirstValue(ClaimTypes.Surname)   ?? "";
+            var email     = info.Principal.FindFirstValue(ClaimTypes.Email)?.Trim() ?? "";
+            var firstName = (info.Principal.FindFirstValue(ClaimTypes.GivenName) ?? "User").Trim();
+            var lastName  = (info.Principal.FindFirstValue(ClaimTypes.Surname) ?? "").Trim();
             var picture   = info.Principal.Claims
                                 .FirstOrDefault(c => c.Type.Contains("picture"))?.Value;
 
+            if (firstName.Length > 50) firstName = firstName[..50];
+            if (lastName.Length > 50) lastName = lastName[..50];
+            var safePicture = FileSecurityHelper.IsSafeDisplayUrl(picture) ? picture : null;
+
             if (string.IsNullOrEmpty(email))
             {
-                TempData["Error"] = "Could not get email from Google.";
+                TempData["Error"] = "Không thể lấy địa chỉ email từ Google.";
                 return RedirectToAction("Login");
             }
 
@@ -211,7 +274,7 @@ namespace web.Controllers
                 Email             = email,
                 FirstName         = firstName,
                 LastName          = lastName,
-                ProfilePictureUrl = picture,
+                ProfilePictureUrl = safePicture,
                 EmailConfirmed    = true,
                 CreatedAt         = DateTime.UtcNow
             };
@@ -223,11 +286,16 @@ namespace web.Controllers
                 return RedirectToAction("Login");
             }
 
+            if (await _roleManager.RoleExistsAsync("User"))
+                await _userManager.AddToRoleAsync(newUser, "User");
             await _userManager.AddLoginAsync(newUser, info);
             await _signInManager.SignInAsync(newUser, isPersistent: false);
             return RedirectToAction("Index", "Home");
         }
 
+        /// <summary>
+        /// Đăng xuất và xóa cookie phiên đăng nhập hiện tại.
+        /// </summary>
         // POST /Account/Logout
         [HttpPost, ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
@@ -236,8 +304,13 @@ namespace web.Controllers
             return RedirectToAction("Login");
         }
 
+        /// <summary>
+        /// Đổi mật khẩu (hoặc tạo mật khẩu lần đầu cho tài khoản đăng nhập bằng Google)
+        /// và cập nhật SecurityStamp để làm mới phiên đăng nhập an toàn.
+        /// </summary>
         // POST /Account/ChangePassword
         [HttpPost, ValidateAntiForgeryToken, Authorize]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
         {
             if (!ModelState.IsValid)
@@ -254,18 +327,22 @@ namespace web.Controllers
             IdentityResult result;
             if (!hasPassword)
             {
-                // Tài khoản đăng nhập bằng Google chưa có mật khẩu — dùng AddPasswordAsync
                 result = await _userManager.AddPasswordAsync(user, model.NewPassword);
             }
             else
             {
+                if (string.IsNullOrEmpty(model.CurrentPassword))
+                {
+                    return Json(new { success = false, message = "Vui lòng nhập mật khẩu hiện tại." });
+                }
                 result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
             }
 
             if (result.Succeeded)
             {
+                await _userManager.UpdateSecurityStampAsync(user);
                 await _signInManager.RefreshSignInAsync(user);
-                return Json(new { success = true, message = "Password updated successfully!" });
+                return Json(new { success = true, message = "Đổi mật khẩu thành công!" });
             }
 
             return Json(new { success = false, message = string.Join(" ", result.Errors.Select(e => e.Description)) });

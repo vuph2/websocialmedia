@@ -1,0 +1,475 @@
+/* ============================================================================
+   Nexus Theme System — Chế độ Sáng / Tối (Light & Dark Mode)
+   Kích hoạt khi <html data-theme="light"> (mặc định là Dark Mode)
+   ============================================================================ */
+
+/* Chuyển màu mượt mà khi bật/tắt giao diện */
+body,
+.navbar,
+.glass-effect,
+.post-card,
+.profile-card,
+.chat-container,
+.admin-card,
+.dash-card,
+.sidebar,
+.modal-box,
+.follow-modal {
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+/* Nút chuyển chế độ Sáng/Tối dùng chung */
+.theme-toggle-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
+/* ── LIGHT THEME VARIABLES ─────────────────────────────────────────────────── */
+html[data-theme="light"] {
+    color-scheme: light;
+    --dark: #f3f5fa;
+    --card: rgba(255, 255, 255, 0.94);
+    --card-bg: #ffffff;
+    --sidebar-bg: #ffffff;
+    --glass: rgba(241, 245, 251, 0.92);
+    --surface: #e9eef6;
+    --border: rgba(15, 23, 42, 0.10);
+    --text-main: #111827;
+    --text: #111827;
+    --text-muted: #5a6478;
+    --muted: #5a6478;
+}
+
+/* ── NỀN CHÍNH & HIỆU ỨNG KÍNH ────────────────────────────────────────────── */
+html[data-theme="light"] body {
+    background-color: #f3f5fa !important;
+    background-image:
+        radial-gradient(circle at 15% 15%, rgba(255, 77, 109, 0.08) 0%, transparent 42%),
+        radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.08) 0%, transparent 42%) !important;
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .glass-effect {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border-color: rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+/* ── NAVBAR & SIDEBAR ──────────────────────────────────────────────────────── */
+html[data-theme="light"] .navbar {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme="light"] .brand,
+html[data-theme="light"] .sidebar-brand-logo,
+html[data-theme="light"] .brand-logo {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .search-bar input {
+    background: #eef2f8 !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+html[data-theme="light"] .search-bar input::placeholder {
+    color: #6b7280 !important;
+}
+
+html[data-theme="light"] .nav-icon-btn {
+    background: #eef2f8 !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+    color: #374151 !important;
+}
+html[data-theme="light"] .nav-icon-btn:hover {
+    background: #e2e8f2 !important;
+    color: #111827 !important;
+    border-color: rgba(255, 77, 109, 0.35) !important;
+}
+
+html[data-theme="light"] .nav-link-item {
+    color: #4b5563 !important;
+}
+html[data-theme="light"] .nav-link-item:hover,
+html[data-theme="light"] .nav-link-item.active {
+    background: rgba(255, 77, 109, 0.1) !important;
+    color: var(--brand) !important;
+}
+
+/* ── POST CARDS, COMMENTS, POLLS & LINK CARDS ─────────────────────────────── */
+html[data-theme="light"] .post-card:hover {
+    border-color: rgba(255, 77, 109, 0.2) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .post-author,
+html[data-theme="light"] .post-author a,
+html[data-theme="light"] .post-body,
+html[data-theme="light"] .comment-author,
+html[data-theme="light"] .comment-text,
+html[data-theme="light"] .link-card-domain,
+html[data-theme="light"] .poll-text {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .comment-bubble {
+    background: #f1f4fa !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .comment-input {
+    background: #f1f4fa !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="light"] .action-btn:hover {
+    background: rgba(15, 23, 42, 0.05) !important;
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .reaction-picker {
+    background: rgba(255, 255, 255, 0.96) !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="light"] [id^="post-menu-"] {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] [id^="post-menu-"] button {
+    color: #1f2937 !important;
+}
+html[data-theme="light"] [id^="post-menu-"] button:hover {
+    background: rgba(15, 23, 42, 0.05) !important;
+}
+
+html[data-theme="light"] .link-card-container {
+    background: #f8fafd !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+html[data-theme="light"] .link-card-container:hover {
+    background: #eef2f8 !important;
+}
+
+html[data-theme="light"] .attachment-file-card a {
+    background: #f8fafd !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+/* ── FEED CREATE BAR, STORIES & RIGHT SIDEBAR ─────────────────────────────── */
+html[data-theme="light"] .create-input {
+    background: #f1f4fa !important;
+    color: #4b5563 !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-theme="light"] .stories-container .story-card:first-child {
+    background: #eef2f8 !important;
+    border-color: rgba(255, 77, 109, 0.35) !important;
+}
+html[data-theme="light"] .stories-container .story-card:first-child span {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .widget div[style*="color:#fff"],
+html[data-theme="light"] .widget div[style*="color: #fff"],
+html[data-theme="light"] .right-sidebar div[style*="color:#fff"] {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .btn-follow {
+    background: #eef2f8 !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+/* ── PROFILE PAGE ──────────────────────────────────────────────────────────── */
+html[data-theme="light"] .profile-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="light"] .profile-banner {
+    background:
+        radial-gradient(circle at 18% 35%, rgba(255, 77, 109, 0.28) 0%, transparent 55%),
+        radial-gradient(circle at 82% 25%, rgba(139, 92, 246, 0.24) 0%, transparent 55%),
+        linear-gradient(135deg, #ffe4ea 0%, #eef2ff 55%, #e0f2fe 100%) !important;
+}
+
+html[data-theme="light"] .profile-avatar-big {
+    border-color: #ffffff !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="light"] .profile-online-dot {
+    border-color: #ffffff !important;
+}
+
+html[data-theme="light"] .profile-info h1,
+html[data-theme="light"] .stat-value,
+html[data-theme="light"] .about-card h4,
+html[data-theme="light"] .about-row-val,
+html[data-theme="light"] .follow-user-name a {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .profile-bio,
+html[data-theme="light"] #aboutBioText {
+    color: #374151 !important;
+}
+
+html[data-theme="light"] .profile-role-admin {
+    background: rgba(225, 29, 72, 0.12) !important;
+    color: #be123c !important;
+    border-color: rgba(225, 29, 72, 0.32) !important;
+}
+html[data-theme="light"] .profile-role-mod {
+    background: rgba(124, 58, 237, 0.12) !important;
+    color: #6d28d9 !important;
+    border-color: rgba(124, 58, 237, 0.32) !important;
+}
+html[data-theme="light"] .mutual-pill {
+    background: rgba(225, 29, 72, 0.1) !important;
+    color: #be123c !important;
+    border-color: rgba(225, 29, 72, 0.25) !important;
+}
+
+html[data-theme="light"] .btn-follow-lg.unfollow,
+html[data-theme="light"] .btn-pending-sent,
+html[data-theme="light"] .follow-user-btn {
+    background: #eef2f8 !important;
+    color: #1f2937 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] .follow-user-btn.following {
+    background: var(--brand) !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] .profile-tab-btn:hover,
+html[data-theme="light"] .filter-chip {
+    background: #eef2f8 !important;
+    color: #374151 !important;
+}
+html[data-theme="light"] .filter-chip.active {
+    background: var(--brand) !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] .friend-mini-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.09) !important;
+}
+html[data-theme="light"] .friend-mini-card div[style*="color:#fff"] {
+    color: #111827 !important;
+}
+
+/* ── CHAT PAGE ─────────────────────────────────────────────────────────────── */
+html[data-theme="light"] .chat-container {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-theme="light"] .conv-header h2,
+html[data-theme="light"] .conv-name,
+html[data-theme="light"] .conv-preview.unread,
+html[data-theme="light"] .chat-header-info h3,
+html[data-theme="light"] .chat-empty h3 {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .chat-header,
+html[data-theme="light"] .chat-input-area {
+    background: rgba(248, 250, 252, 0.92) !important;
+}
+
+html[data-theme="light"] .conv-search input,
+html[data-theme="light"] .chat-input,
+html[data-theme="light"] .chat-action-btn {
+    background: #eef2f8 !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="light"] .conv-search-results {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] .search-user-item div[style*="color:#fff"] {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .msg-group.theirs .msg-bubble {
+    background: #eef2f8 !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .date-separator span {
+    background: #eef2f8 !important;
+    color: #4b5563 !important;
+}
+
+/* ── FRIENDS, NOTIFICATIONS, SETTINGS, SEARCH, CREATE POST ────────────────── */
+html[data-theme="light"] .friends-page h2,
+html[data-theme="light"] .friends-page h5,
+html[data-theme="light"] .notif-text,
+html[data-theme="light"] .notif-title,
+html[data-theme="light"] .editor-title,
+html[data-theme="light"] .tips-title,
+html[data-theme="light"] .tip-text strong,
+html[data-theme="light"] .search-result-header h1,
+html[data-theme="light"] .name-search {
+    color: #111827 !important;
+}
+
+html[data-theme="light"] .btn-sm-action,
+html[data-theme="light"] .btn-cancel,
+html[data-theme="light"] .type-tab,
+html[data-theme="light"] .feeling-chip,
+html[data-theme="light"] .privacy-select,
+html[data-theme="light"] .btn-follow-search.unfollow {
+    background: #eef2f8 !important;
+    color: #1f2937 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] .type-tab.active,
+html[data-theme="light"] .feeling-chip.selected {
+    background: var(--brand) !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="light"] .form-control,
+html[data-theme="light"] .form-select,
+html[data-theme="light"] .post-textarea,
+html[data-theme="light"] .poll-input,
+html[data-theme="light"] .quick-input {
+    background: #f8fafd !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] .form-control::placeholder,
+html[data-theme="light"] .post-textarea::placeholder {
+    color: #9ca3af !important;
+}
+
+html[data-theme="light"] .notif-card,
+html[data-theme="light"] .empty-notif {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html[data-theme="light"] #changePasswordForm button[type="submit"] {
+    background: #111827 !important;
+    color: #ffffff !important;
+}
+
+/* ── LOGIN / REGISTER PAGE ─────────────────────────────────────────────────── */
+html[data-theme="light"] .left-panel {
+    background: linear-gradient(135deg, #fff0f4 0%, #f5f7ff 55%, #ecfeff 100%) !important;
+}
+html[data-theme="light"] .feature-text {
+    color: #374151 !important;
+}
+html[data-theme="light"] .auth-tabs {
+    background: #eef2f8 !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+html[data-theme="light"] .input-group-text {
+    background: #f8fafd !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+    color: #6b7280 !important;
+}
+html[data-theme="light"] .btn-google {
+    border: 1px solid rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+/* ── MODALS & TOASTS ───────────────────────────────────────────────────────── */
+html[data-theme="light"] .follow-modal,
+html[data-theme="light"] .modal-box,
+html[data-theme="light"] #editPostModal > div,
+html[data-theme="light"] #reportModal > div {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] #editPostContent,
+html[data-theme="light"] #editPostPrivacy {
+    background: #f3f6fb !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] .report-reason-opt {
+    background: #f8fafd !important;
+    color: #1f2937 !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+}
+html[data-theme="light"] .modern-toast {
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 10px 32px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* ── ADMIN & MODERATION LAYOUT ─────────────────────────────────────────────── */
+html[data-theme="light"] .sidebar {
+    background: #ffffff !important;
+    border-right-color: rgba(15, 23, 42, 0.08) !important;
+}
+html[data-theme="light"] .nav-item {
+    color: #4b5563 !important;
+}
+html[data-theme="light"] .nav-item:hover {
+    color: #111827 !important;
+    background: rgba(15, 23, 42, 0.04) !important;
+}
+html[data-theme="light"] .nav-item.active {
+    color: var(--brand) !important;
+    background: rgba(255, 77, 109, 0.09) !important;
+}
+html[data-theme="light"] .stat-card,
+html[data-theme="light"] .dash-card,
+html[data-theme="light"] .admin-card,
+html[data-theme="light"] .report-card,
+html[data-theme="light"] .queue-item,
+html[data-theme="light"] .empty-state-full {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="light"] .dash-table th,
+html[data-theme="light"] .admin-table th,
+html[data-theme="light"] .reported-content,
+html[data-theme="light"] .queue-content-box {
+    background: #f8fafd !important;
+}
+html[data-theme="light"] .admin-search-input,
+html[data-theme="light"] .admin-filter-select,
+html[data-theme="light"] .note-input,
+html[data-theme="light"] .role-dropdown {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] .role-option {
+    color: #1f2937 !important;
+}
+html[data-theme="light"] .role-option:hover {
+    background: #f1f5f9 !important;
+}
+html[data-theme="light"] .count-chip,
+html[data-theme="light"] .role-user {
+    background: #eef2f8 !important;
+    color: #4b5563 !important;
+}

@@ -69,7 +69,7 @@
                         }
                         else
                         {
-                            <div class="avatar-search">@user.FirstName[0]</div>
+                            <div class="avatar-search">@(string.IsNullOrEmpty(user.FirstName) ? 'U' : user.FirstName[0])</div>
                         }
                         <div class="info-search">
                             <span class="name-search">@user.FirstName @user.LastName</span>
@@ -120,20 +120,52 @@
 
     @if (Model.Posts.Any())
     {
+        var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         <h2 class="section-title">Echoes (Posts)</h2>
         <div class="search-posts">
-            @await Html.PartialAsync("_PostList", Model.Posts.Select(p => new web.Models.PostFeedViewModel 
-            {
-                Id = p.Id,
-                Content = p.Content,
-                ImageUrl = p.ImageUrl,
-                AuthorName = $"{p.User.FirstName} {p.User.LastName}",
-                AuthorAvatar = p.User.ProfilePictureUrl,
-                AuthorId = p.UserId,
-                CreatedAt = p.CreatedAt,
-                LikeCount = p.Likes.Count,
-                CommentCount = p.Comments.Count,
-                IsOwnPost = p.UserId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            @await Html.PartialAsync("_PostList", Model.Posts.Select(p => {
+                var totalVotes = p.PollOptions.Sum(o => o.Votes.Count);
+                var userLike = p.Likes.FirstOrDefault(l => l.UserId == currentUserId);
+                return new web.Models.PostFeedViewModel
+                {
+                    Id                   = p.Id,
+                    Content              = p.Content,
+                    ImageUrl             = p.ImageUrl,
+                    PostType             = p.PostType,
+                    Feeling              = p.Feeling,
+                    UpdatedAt            = p.UpdatedAt,
+                    AuthorName           = $"{p.User.FirstName} {p.User.LastName}".Trim(),
+                    AuthorAvatar         = p.User.ProfilePictureUrl,
+                    AuthorId             = p.UserId,
+                    ImageUrls            = p.Media.Select(m => m.ImageUrl).ToList(),
+                    CreatedAt            = p.CreatedAt,
+                    LikeCount            = p.Likes.Count,
+                    CommentCount         = p.Comments.Count,
+                    IsLikedByCurrentUser = userLike != null,
+                    CurrentUserReaction  = userLike?.ReactionType,
+                    IsOwnPost            = p.UserId == currentUserId,
+                    HasVoted             = p.PollOptions.Any(o => o.Votes.Any(v => v.UserId == currentUserId)),
+                    PollOptions          = p.PollOptions.Select(o => new web.Models.PollOptionViewModel
+                    {
+                        Id                 = o.Id,
+                        OptionText         = o.OptionText,
+                        VoteCount          = o.Votes.Count,
+                        VotedByCurrentUser = o.Votes.Any(v => v.UserId == currentUserId),
+                        Percentage         = totalVotes == 0 ? 0 : Math.Round((double)o.Votes.Count / totalVotes * 100, 1)
+                    }).ToList(),
+                    RecentComments = p.Comments
+                        .OrderByDescending(c => c.CreatedAt)
+                        .Take(2)
+                        .Select(c => new web.Models.CommentViewModel
+                        {
+                            Id           = c.Id,
+                            Content      = c.Content,
+                            AuthorName   = c.User != null ? $"{c.User.FirstName} {c.User.LastName}".Trim() : "User",
+                            AuthorAvatar = c.User?.ProfilePictureUrl,
+                            CreatedAt    = c.CreatedAt,
+                            IsOwnComment = c.UserId == currentUserId
+                        }).ToList()
+                };
             }).ToList())
         </div>
     }
@@ -166,41 +198,6 @@
 
             container.innerHTML = html;
             if (followBtn) container.appendChild(followBtn);
-        }
-
-        async function toggleLike(postId, btn) {
-            btn.style.transform = 'scale(1.2)';
-            setTimeout(() => btn.style.transform = 'scale(1)', 150);
-            const res  = await fetch('/Home/ToggleLike', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            btn.classList.toggle('liked', data.liked);
-            const icon = btn.querySelector('i');
-            icon.className = data.liked ? 'bi bi-heart-fill' : 'bi bi-heart';
-            const card = document.getElementById(`post-${postId}`);
-            const likeSpan = card.querySelector('.reaction-info');
-            if (likeSpan) likeSpan.innerHTML = `<i class="bi bi-heart-fill" style="color:var(--brand);"></i> ${data.likeCount}`;
-        }
-        function toggleComments(postId) {
-            document.getElementById(`comments-${postId}`).classList.toggle('open');
-        }
-        async function sendComment(postId) {
-            const input = document.getElementById(`commentInput-${postId}`);
-            const content = input.value.trim();
-            if(!content) return;
-            const res = await fetch('/Home/AddComment', {
-                method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-                body:`postId=${postId}&content=${encodeURIComponent(content)}&__RequestVerificationToken=${getToken()}`
-            });
-            const data = await res.json();
-            input.value = '';
-            const list = document.querySelector(`#comments-${postId} .comments-list`);
-            const div = document.createElement('div');
-            div.className = 'comment-item';
-            div.innerHTML = `<div class="comment-avatar">${data.authorName[0]}</div><div class="comment-bubble"><div class="comment-author">${data.authorName}</div><div class="comment-text">${data.content}</div></div>`;
-            list.appendChild(div);
         }
     </script>
 }
