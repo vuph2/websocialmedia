@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>web</RootNamespace>
     <AssemblyName>NexusServer</AssemblyName>
+    <UserSecretsId>688362a0-9189-4f66-8f99-4465b1c1a156</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

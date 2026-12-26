@@ -23,6 +23,9 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     WebRootPath = webRoot
 });
 
+// Tự động nạp User Secrets (nếu có trên máy host) kể cả khi chạy ở môi trường Production
+builder.Configuration.AddUserSecrets(typeof(GoogleAuthSettings).Assembly, optional: true);
+
 var serverPort = builder.Configuration.GetValue<int?>("Server:Port") ?? 5050;
 var serverDns = builder.Configuration["Server:HostDns"] ?? "localhost";
 
