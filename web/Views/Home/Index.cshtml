@@ -9,7 +9,7 @@
     <!-- Upload Preview Modal -->
     <div id="storyPreviewModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); z-index:10000; flex-direction:column; align-items:center; justify-content:center;">
         <div style="background:var(--card); padding:20px; border-radius:24px; max-width:400px; text-align:center;">
-            <h4 style="color:#fff; margin-bottom:15px; font-weight:800; font-family:'Syne';">Góc Nhìn Trước</h4>
+            <h4 style="color:#fff; margin-bottom:15px; font-weight:800; font-family:'Plus Jakarta Sans','Inter',sans-serif;">Góc Nhìn Trước</h4>
             <div id="storyPreviewContent" style="margin-bottom:15px; background:#000; border-radius:12px; overflow:hidden; max-height:400px; display:flex; align-items:center; justify-content:center;"></div>
             <p style="color:var(--text-muted); font-size:0.8rem; margin-bottom:20px;"><i class="bi bi-info-circle me-1"></i>Video tối đa 30s và nhỏ hơn 100MB</p>
             <div style="display:flex; gap:10px;">
@@ -80,7 +80,7 @@
         <!-- Viewer List Popup (Modal) -->
         <div id="storyViewerListModal" style="display:none; position:absolute; bottom:0; left:0; right:0; background:var(--card); z-index:150; height:60%; border-radius:24px 24px 0 0; flex-direction:column; padding:20px; box-shadow:0 -10px 30px rgba(0,0,0,0.5);">
             <div style="display:flex; align-items:center; margin-bottom:20px;">
-                <h5 style="color:#fff; margin:0; font-family:'Syne';">Chi tiết lượt xem</h5>
+                <h5 style="color:#fff; margin:0; font-family:'Plus Jakarta Sans','Inter',sans-serif;">Chi tiết lượt xem</h5>
                 <button onclick="toggleViewerList()" style="margin-left:auto; background:none; border:none; color:var(--text-muted); cursor:pointer; padding: 5px;"><i class="bi bi-x-lg"></i></button>
             </div>
             <div id="storyViewerItems" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:12px;">
@@ -182,7 +182,7 @@
 @section RightSidebar {
     <aside class="right-sidebar">
         <div class="widget glass-effect" style="padding:1.5rem; margin-bottom:2rem; border-radius:24px;">
-            <div style="font-family:'Syne'; font-weight:800; font-size:1.1rem; margin-bottom:1.5rem; color:#fff;">Trending</div>
+            <div style="font-family:'Plus Jakarta Sans','Inter',sans-serif; font-weight:800; font-size:1.1rem; margin-bottom:1.5rem; color:#fff;">Trending</div>
             <div style="padding:0.8rem 0; border-bottom:1px dashed var(--border);">
                 <div style="font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; font-weight:700; letter-spacing:1px;">Technology</div>
                 <div style="font-size:1rem; font-weight:700; color:#fff;">#AI</div>
@@ -196,7 +196,7 @@
         </div>
 
         <div class="widget glass-effect" style="padding:1.5rem; border-radius:24px;">
-            <div style="font-family:'Syne'; font-weight:800; font-size:1.1rem; margin-bottom:1.5rem; color:#fff;">Who to follow</div>
+            <div style="font-family:'Plus Jakarta Sans','Inter',sans-serif; font-weight:800; font-size:1.1rem; margin-bottom:1.5rem; color:#fff;">Who to follow</div>
             @if (Model.SuggestedUsers.Any())
             {
                 @foreach (var u in Model.SuggestedUsers)

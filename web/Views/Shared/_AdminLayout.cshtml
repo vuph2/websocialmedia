@@ -8,7 +8,7 @@
         (function(){try{var t=localStorage.getItem('nexus-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
     </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <style>
         :root {
             --brand: #ff4d6d;
@@ -53,7 +53,7 @@
             gap: 0.8rem;
         }
         .sidebar-brand-logo {
-            font-family: 'Syne', sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
             font-size: 1.6rem;
             font-weight: 800;
             color: #fff;
@@ -175,7 +175,7 @@
             gap: 1rem;
         }
         .admin-title {
-            font-family: 'Syne', sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
             font-size: 1.8rem;
             font-weight: 800;
             color: var(--text);
@@ -606,27 +606,31 @@
             <span class="admin-badge">ADMIN</span>
         </div>
 
+        @{
+            var adminCtrl = ViewContext.RouteData.Values["controller"]?.ToString();
+            var adminAct = ViewContext.RouteData.Values["action"]?.ToString();
+        }
         <nav class="sidebar-nav">
             <div class="nav-section-label">Tổng quan</div>
-            <a href="/Admin/Dashboard" class="nav-item @(ViewData["Title"]?.ToString()?.Contains("Dashboard") == true ? "active" : "")">
+            <a href="/Admin/Dashboard" class="nav-item @(adminCtrl == "Admin" && adminAct == "Dashboard" ? "active" : "")">
                 <i class="bi bi-grid-fill"></i> Dashboard
             </a>
 
             <div class="nav-section-label">Quản lý</div>
-            <a href="/Admin/Users" class="nav-item @(ViewData["Title"]?.ToString()?.Contains("người dùng") == true ? "active" : "")">
+            <a href="/Admin/Users" class="nav-item @(adminCtrl == "Admin" && adminAct == "Users" ? "active" : "")">
                 <i class="bi bi-people-fill"></i> Người dùng
             </a>
-            <a href="/Admin/Reports" class="nav-item @(ViewData["Title"]?.ToString()?.Contains("báo cáo") == true && !ViewData["Title"]?.ToString()?.Contains("Kiểm duyệt") == true ? "active" : "")">
+            <a href="/Admin/Reports" class="nav-item @(adminCtrl == "Admin" && adminAct == "Reports" ? "active" : "")">
                 <i class="bi bi-flag-fill"></i> Báo cáo
             </a>
 
             <div class="nav-section-label">Kiểm duyệt</div>
-            <a href="/Moderation/Queue" class="nav-item @(ViewData["Title"]?.ToString()?.Contains("Kiểm duyệt") == true ? "active" : "")">
+            <a href="/Moderation/Queue" class="nav-item @(adminCtrl == "Moderation" ? "active" : "")">
                 <i class="bi bi-shield-fill-check"></i> Hàng đợi
             </a>
 
             <div class="nav-section-label">Hệ thống</div>
-            <a href="/Admin/Backup" class="nav-item @(ViewData["Title"]?.ToString()?.Contains("sao lưu") == true ? "active" : "")">
+            <a href="/Admin/Backup" class="nav-item @(adminCtrl == "Admin" && adminAct == "Backup" ? "active" : "")">
                 <i class="bi bi-database-fill-up"></i> Sao lưu dữ liệu
             </a>
             <a href="/Home/Index" class="nav-item">

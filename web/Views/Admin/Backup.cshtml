@@ -6,7 +6,7 @@
 
 <div class="admin-page-header">
     <div>
-        <h1 class="admin-title">Sao lưu dữ liệu (FR17)</h1>
+        <h1 class="admin-title">Sao lưu dữ liệu</h1>
         <p class="admin-subtitle">Quản lý và sao lưu cơ sở dữ liệu của hệ thống Nexus</p>
     </div>
     <div class="header-meta">
@@ -97,7 +97,7 @@
 <div class="dash-card" style="margin-top: 1.5rem; background: rgba(59, 130, 246, 0.03); border-color: rgba(59, 130, 246, 0.1);">
     <div class="dash-card-header" style="border-bottom: 1px solid rgba(59, 130, 246, 0.1);">
         <h4 style="color: var(--blue); font-weight: 600; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
-            <i class="bi bi-info-circle-fill"></i> Hướng dẫn Phục hồi Dữ liệu & Quy định Nghiệp vụ (BR06, BR07)
+            <i class="bi bi-info-circle-fill"></i> Hướng dẫn Phục hồi Dữ liệu & Quy định Nghiệp vụ
         </h4>
     </div>
     <div style="padding: 1.2rem 1.5rem; font-size: 0.85rem; line-height: 1.6; color: var(--text-muted);">
@@ -105,13 +105,12 @@
             Các bản sao lưu (.bak) được tạo bằng cơ chế trực tuyến <strong>T-SQL BACKUP DATABASE</strong> của SQL Server mà không khóa hay làm gián đoạn các kết nối CSDL hiện tại (không gây downtime).
         </p>
         <ul style="margin-left: 1.2rem; margin-bottom: 0.8rem; padding-left: 0;">
-            <li style="margin-bottom: 0.3rem;"><strong>Quy định nghiệp vụ (NFR06):</strong> Khuyến nghị sao lưu dữ liệu mỗi ngày một lần để đảm bảo an toàn cho dữ liệu người dùng, bài viết, và trò chuyện trực tuyến.</li>
+            <li style="margin-bottom: 0.3rem;"><strong>Khuyến nghị sao lưu:</strong> Khuyến nghị sao lưu dữ liệu mỗi ngày một lần để đảm bảo an toàn cho dữ liệu người dùng, bài viết, và trò chuyện trực tuyến.</li>
             <li style="margin-bottom: 0.3rem;"><strong>Đường dẫn lưu trữ:</strong> Các tệp tin được lưu vật lý trong thư mục <code style="color: var(--brand);">web/Databases/Backups/</code> của dự án.</li>
             <li style="margin-bottom: 0.3rem;"><strong>Hướng dẫn phục hồi:</strong> Admin có thể sử dụng SQL Server Management Studio (SSMS) để phục hồi (Restore) trực tiếp từ các tệp này, hoặc sử dụng câu lệnh SQL: <br />
                 <code style="color: var(--brand); display: block; padding: 0.4rem; background: rgba(0,0,0,0.3); border-radius: 6px; margin: 0.4rem 0;">RESTORE DATABASE [WebSocialMediaDB] FROM DISK = 'đường_dẫn_tệp_sao_lưu.bak' WITH REPLACE;</code>
             </li>
         </ul>
-        <span style="color: var(--green);"><i class="bi bi-shield-check"></i> Chức năng này đạt tiêu chí nghiệm thu <strong>AC07 (Backup dữ liệu thành công)</strong> và yêu cầu phi chức năng <strong>NFR06</strong>.</span>
     </div>
 </div>
 
